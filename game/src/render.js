@@ -907,7 +907,7 @@ function drawHud(ctx, st, view, cam) {
       if (rp) {
         const rPx = ring.r * rp.k;
         const below = rp.y + rPx + 10;
-        by = below + 36 <= planeTop - 6 ? below : clamp(rp.y - rPx - 46, SCENE_Y + 40, planeTop - 46);
+        by = below + 36 <= planeTop - 6 ? below : clamp(rp.y - rPx - 58, SCENE_Y + 34, planeTop - 46);
       }
     }
     const bx = W / 2 - tw / 2 - 18;
