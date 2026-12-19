@@ -49,6 +49,15 @@ export function rivalS(rival, t) {
   for (let tt = 0; tt < t; tt += dt) rs += rivalSpeed(rival, rs, tt) * Math.min(dt, t - tt);
   return Math.min(rs, ROUTE_LENGTH);
 }
+export function rivalLanePos(rival, i, rs) {
+  // The rival's true position on its own offset line: a fixed lateral lane
+  // and cruise height from the airframe table, with a gentle weave so the
+  // ghost flies a spline rather than a ruler-straight rail.
+  return {
+    du: rival.lane + Math.sin(rs * 0.004 + i * 2.1) * 9,
+    v: rival.cruise + Math.cos(rs * 0.003 + i * 1.7) * 4,
+  };
+}
 export function rivalDelta(st, i) {
   // Seconds ahead (+) / behind (-) the player, converted at cruise pace so
   // the number stays meaningful during the slow landing.
@@ -98,7 +107,7 @@ export function step(st, input) {
         st.mult = 1 + Math.min(9, st.streak) * 0.25;
         const pts = Math.round((perfect ? 160 : 100) * st.mult);
         st.score += pts;
-        pushEvent(st, perfect ? 'PERFECT' : 'RING', `${perfect ? 'PERFECT' : 'RING'} ${ring.n} +${pts}`);
+        pushEvent(st, perfect ? 'PERFECT' : 'RING', perfect ? `RING ${ring.n} PERFECT +${pts}` : `RING ${ring.n} +${pts}`);
       } else {
         st.ringState[i] = -1;
         st.streak = 0; st.mult = 1;

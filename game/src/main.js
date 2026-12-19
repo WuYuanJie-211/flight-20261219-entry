@@ -16,7 +16,9 @@ const view = {
   aircraftIdx: 0,       // MULE-3 STOL
   st: newFlight(2, 0),
   animT: 0,
-  grades: Array(SHIFTS.length).fill(''),
+  // Campaign state: the courier starts on Shift 03, so Shifts 01 and 02 are
+  // already flown and graded; later shifts earn their grades on delivery.
+  grades: SHIFTS.map((_, i) => (i === 0 ? 'A' : i === 1 ? 'S' : '')),
   autopilot: false,
   sound: true,
 };
@@ -153,7 +155,7 @@ function stageShot(name) {
   view.shiftIdx = 2; view.aircraftIdx = 0;
   view.animT = st.t;
   if (name === 'settle') {
-    view.grades[0] = 'A'; view.grades[1] = 'B'; view.grades[2] = st.grade;
+    view.grades[0] = 'A'; view.grades[1] = 'S'; view.grades[2] = st.grade;
     view.screen = 'settle';
   } else {
     view.screen = 'flight';

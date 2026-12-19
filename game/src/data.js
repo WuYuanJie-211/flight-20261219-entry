@@ -74,6 +74,17 @@ LANDMARKS.push(
   { name: 'Xenon', kind: 'windsock', s: 4090, side: 1, dist: 92, h: 36 },
 );
 
+// Canyon Thread set pieces: the gorge is built country, not bare rock. A
+// river bend on the canyon floor, a cliffside radio tower, a suspension
+// bridge spanning the gorge and a rock arch over the racing line give the
+// canyon segment four unmistakable structures at thumbnail size.
+LANDMARKS.push(
+  { name: 'Silt River', kind: 'river', s: 5560, side: -1, dist: 70, h: 20 },
+  { name: 'Echo Radio', kind: 'radiotower', s: 5780, side: -1, dist: 145, h: 78 },
+  { name: 'Silt Bridge', kind: 'suspension', s: 5900, side: 0, dist: 0, h: 85 },
+  { name: 'Needle Arch', kind: 'arch', s: 6250, side: 0, dist: 0, h: 95 },
+);
+
 // 6 flyable aircraft with different speed / agility / tank.
 export const AIRCRAFT = [
   { name: 'MULE-3 STOL', top: 92, agility: 1.0, tank: 100, color: '#f4b63f', accent: '#20509e' },
@@ -113,10 +124,16 @@ export const SHIFTS = [
 // summit), so the lead genuinely changes hands along the route: Mira jumps
 // off the strip, Petra owns the ridge climb, Jun threads the canyon fastest,
 // and all three pay for their speed with a heavy summit landing slowdown.
+// Each rival also flies its own offset line beside the racing spline
+// (lane = lateral offset in metres, cruise = height above terrain), the way
+// real couriers hold separate lanes through shared airspace: Mira rides the
+// high left lane, Jun the low left lane, Petra the high right lane. The
+// lanes keep every ghost clear of the numbered rings and their distance
+// readouts while staying in frame with its name tag.
 export const RIVALS = [
-  { name: 'MIRA', color: '#ef476f', plane: 'KESTREL GT', seg: [94, 88, 90, 82], wobble: 0.02 },
-  { name: 'JUN', color: '#06d6a0', plane: 'VIPER SCOUT', seg: [92, 96, 102, 80], wobble: 0.03 },
-  { name: 'PETRA', color: '#9b5de5', plane: 'FALCON-9X', seg: [100, 101, 96, 82], wobble: 0.025 },
+  { name: 'MIRA', color: '#ef476f', plane: 'KESTREL GT', seg: [94, 88, 90, 82], wobble: 0.02, lane: -55, cruise: 64 },
+  { name: 'JUN', color: '#06d6a0', plane: 'VIPER SCOUT', seg: [92, 96, 102, 80], wobble: 0.03, lane: -65, cruise: 22 },
+  { name: 'PETRA', color: '#9b5de5', plane: 'FALCON-9X', seg: [100, 101, 96, 82], wobble: 0.025, lane: 105, cruise: 88 },
 ];
 
 export function segmentAt(s) {
