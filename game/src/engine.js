@@ -31,15 +31,23 @@ export function heading(st) {
   return Math.round((92 + slope * 8 + st.roll * 14 + 360) % 360);
 }
 
-function rivalS(rival, t) {
-  // Fixed pace curve: rivals accelerate off the strip, hold pace, then slow
-  // for their own summit landing, exactly like the player must.
-  const base = 88 * rival.pace;
-  const ramp = Math.min(1, t / 6);
-  const wob = 1 + rival.wobble * Math.sin(t * 0.35 + rival.pace * 9);
-  let rs = base * ramp * wob * t * (1 - 0.06 * ramp);
-  if (rs > ROUTE_LENGTH - 600) rs = (ROUTE_LENGTH - 600) + (rs - (ROUTE_LENGTH - 600)) * 0.45;
-  return rs;
+function rivalSpeed(rival, rs, t) {
+  // Segment cruise speed from the rival's airframe table, spooled up off the
+  // strip, then a heavy slowdown for the summit stop: fast planes land badly.
+  const seg = rs < 2000 ? 0 : rs < 4500 ? 1 : rs < 6500 ? 2 : 3;
+  let v = rival.seg[seg];
+  v *= 0.45 + 0.55 * Math.min(1, t / 6);
+  if (rs > ROUTE_LENGTH - 900) v *= 0.45;
+  v *= 1 + rival.wobble * Math.sin(t * 0.35 + rival.seg[0]);
+  return v;
+}
+export function rivalS(rival, t) {
+  // Deterministic numeric integration of the rival's pace curve, so ghost
+  // positions, HUD deltas and the final rank all read one engine truth.
+  let rs = 0;
+  const dt = 0.25;
+  for (let tt = 0; tt < t; tt += dt) rs += rivalSpeed(rival, rs, tt) * Math.min(dt, t - tt);
+  return Math.min(rs, ROUTE_LENGTH);
 }
 export function rivalDelta(st, i) {
   // Seconds ahead (+) / behind (-) the player, converted at cruise pace so

@@ -63,6 +63,17 @@ export const LANDMARKS = LANDMARK_NAMES.map((name, i) => ({
   h: 26 + (i * 13) % 40,
 }));
 
+// Ridge-climb mid-ground cluster: a water tower, a pylon row, a container
+// stack and a windsock close beside the racing line, so the climb reads as
+// built country rather than bare slope.
+LANDMARKS.push(
+  { name: 'Tarn', kind: 'watertower', s: 3480, side: -1, dist: 95, h: 54 },
+  { name: 'Ursa', kind: 'pylon', s: 3640, side: 1, dist: 105, h: 60 },
+  { name: 'Vega', kind: 'pylon', s: 3790, side: 1, dist: 132, h: 56 },
+  { name: 'Wisp', kind: 'containers', s: 3930, side: -1, dist: 100, h: 30 },
+  { name: 'Xenon', kind: 'windsock', s: 4090, side: 1, dist: 92, h: 36 },
+);
+
 // 6 flyable aircraft with different speed / agility / tank.
 export const AIRCRAFT = [
   { name: 'MULE-3 STOL', top: 92, agility: 1.0, tank: 100, color: '#f4b63f', accent: '#20509e' },
@@ -97,11 +108,15 @@ export const SHIFTS = [
   { name: 'SHIFT 12 · CROWN ROUTE', weather: 3, window: 104, cargo: 8 },
 ];
 
-// 3 rival courier ghosts racing the same route on fixed pace curves.
+// 3 rival courier ghosts racing the same route. Each flies a faster airframe
+// with a segment speciality (cruise m/s per segment: valley, ridge, canyon,
+// summit), so the lead genuinely changes hands along the route: Mira jumps
+// off the strip, Petra owns the ridge climb, Jun threads the canyon fastest,
+// and all three pay for their speed with a heavy summit landing slowdown.
 export const RIVALS = [
-  { name: 'MIRA', color: '#ef476f', pace: 0.90, wobble: 0.02 },
-  { name: 'JUN', color: '#06d6a0', pace: 0.94, wobble: 0.03 },
-  { name: 'PETRA', color: '#9b5de5', pace: 0.97, wobble: 0.025 },
+  { name: 'MIRA', color: '#ef476f', plane: 'KESTREL GT', seg: [94, 88, 90, 82], wobble: 0.02 },
+  { name: 'JUN', color: '#06d6a0', plane: 'VIPER SCOUT', seg: [92, 96, 102, 80], wobble: 0.03 },
+  { name: 'PETRA', color: '#9b5de5', plane: 'FALCON-9X', seg: [100, 101, 96, 82], wobble: 0.025 },
 ];
 
 export function segmentAt(s) {
