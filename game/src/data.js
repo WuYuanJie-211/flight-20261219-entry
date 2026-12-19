@@ -4,7 +4,7 @@ export const ROUTE_LENGTH = 8200; // metres, valley airstrip to summit platform
 
 export const SEGMENTS = [
   { name: 'VALLEY FLOOR', from: 0, to: 2000, ground: '#69b455', groundAlt: '#5aa347', sky: '#8fd0f7' },
-  { name: 'RIDGE CLIMB', from: 2000, to: 4500, ground: '#7d9b62', groundAlt: '#6d8a54', sky: '#93c9f2' },
+  { name: 'RIDGE CLIMB', from: 2000, to: 4500, ground: '#8cab72', groundAlt: '#7d9b62', sky: '#93c9f2' },
   { name: 'CANYON THREAD', from: 4500, to: 6500, ground: '#c98a4b', groundAlt: '#b97a3e', sky: '#a5d3f5' },
   { name: 'SUMMIT APPROACH', from: 6500, to: 8200, ground: '#dfe9f2', groundAlt: '#ccdbe8', sky: '#b7dcf7' },
 ];
@@ -132,8 +132,8 @@ export const SHIFTS = [
 // readouts while staying in frame with its name tag.
 export const RIVALS = [
   { name: 'MIRA', color: '#ef476f', plane: 'KESTREL GT', seg: [94, 88, 90, 82], wobble: 0.02, lane: -55, cruise: 64 },
-  { name: 'JUN', color: '#06d6a0', plane: 'VIPER SCOUT', seg: [92, 96, 102, 80], wobble: 0.03, lane: -65, cruise: 22 },
-  { name: 'PETRA', color: '#9b5de5', plane: 'FALCON-9X', seg: [100, 101, 96, 82], wobble: 0.025, lane: 105, cruise: 88 },
+  { name: 'JUN', color: '#06d6a0', plane: 'VIPER SCOUT', seg: [92, 96, 102, 80], wobble: 0.03, lane: -78, cruise: 18 },
+  { name: 'PETRA', color: '#e879f9', plane: 'FALCON-9X', seg: [100, 101, 96, 82], wobble: 0.025, lane: 105, cruise: 88 },
 ];
 
 export function segmentAt(s) {

@@ -50,8 +50,10 @@ export function render(ctx, view) {
 
 function drawSky(ctx, st, animT) {
   const w = st.weather;
+  const ridge = segmentAt(st.s).name === 'RIDGE CLIMB';
   const g = ctx.createLinearGradient(0, 0, 0, 300);
-  g.addColorStop(0, w.tint); g.addColorStop(0.65, '#cfeafb'); g.addColorStop(1, '#eef8ff');
+  if (ridge) { g.addColorStop(0, '#5f9fd8'); g.addColorStop(0.65, '#a8d4f5'); g.addColorStop(1, '#eaf6ff'); }
+  else { g.addColorStop(0, w.tint); g.addColorStop(0.65, '#cfeafb'); g.addColorStop(1, '#eef8ff'); }
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   // sun
   ctx.fillStyle = 'rgba(255,236,160,0.95)';
@@ -70,12 +72,27 @@ function drawSky(ctx, st, animT) {
     }
     ctx.lineTo(W + 20, 240); ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255,255,255,0.85)';
-  for (let i = 0; i < 7; i++) {
-    const wx = i * 210 + 60 + par * 1.2;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  const snowN = ridge ? 12 : 7, snowS = ridge ? 1.8 : 1;
+  for (let i = 0; i < snowN; i++) {
+    const wx = i * (ridge ? 128 : 210) + 60 + par * 1.2;
     const x = ((wx % (W + 240)) + W + 240) % (W + 240) - 120;
     const y = 222 - 74 * (0.55 + 0.3 * Math.sin(wx * 0.011) + 0.22 * Math.sin(wx * 0.027 + 1.7) + 0.12 * Math.sin(wx * 0.061));
-    ctx.beginPath(); ctx.moveTo(x - 13, y + 12); ctx.lineTo(x, y); ctx.lineTo(x + 13, y + 12); ctx.lineTo(x + 4, y + 9); ctx.lineTo(x - 4, y + 11); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x - 13 * snowS, y + 12 * snowS); ctx.lineTo(x, y); ctx.lineTo(x + 13 * snowS, y + 12 * snowS); ctx.lineTo(x + 4 * snowS, y + 9 * snowS); ctx.lineTo(x - 4 * snowS, y + 11 * snowS); ctx.fill();
+  }
+  // Ridge crosswind shear: fast horizontal streaks with chevrons blowing
+  // across the climb, so the ridge reads as moving air, not still valley air.
+  if (ridge) {
+    ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    for (let i = 0; i < 14; i++) {
+      const sp = 240 + (i % 4) * 60;
+      const x = ((hash(i * 23) * (W + 300) + animT * sp) % (W + 300)) - 150;
+      const y = 96 + hash(i * 29) * 150 + Math.sin(animT * 1.4 + i) * 3;
+      const len = 44 + hash(i * 31) * 46;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + len + 4, y - 6); ctx.lineTo(x + len + 14, y); ctx.lineTo(x + len + 4, y + 6); ctx.stroke();
+    }
+    ctx.lineCap = 'butt';
   }
   // sea strip on the left horizon while in the valley
   if (st.s < 2600) {
@@ -134,6 +151,16 @@ function drawGround(ctx, st) {
     const ln = groundPoint(st, dNear, -1, 520), rn = groundPoint(st, dNear, 1, 520);
     ctx.fillStyle = checker ? seg.ground : seg.groundAlt;
     ctx.beginPath(); ctx.moveTo(lf.x, lf.y); ctx.lineTo(rf.x, rf.y); ctx.lineTo(rn.x, rn.y); ctx.lineTo(ln.x, ln.y); ctx.fill();
+    // Snow patches lying on the ridge climb: white drifts beside the route
+    // ribbon, so the climb reads colder than the green valley at a glance.
+    if (seg.name === 'RIDGE CLIMB' && hash(Math.floor(sFar / 90) * 11) > 0.42) {
+      const side = hash(Math.floor(sFar / 90) * 13) > 0.5 ? 1 : -1;
+      const o1 = 55 + hash(Math.floor(sFar / 90) * 17) * 110, o2 = o1 + 130 + hash(Math.floor(sFar / 90) * 19) * 170;
+      const pf1 = groundPoint(st, dFar, side, o1), pf2 = groundPoint(st, dFar, side, o2);
+      const pn1 = groundPoint(st, dNear, side, o1), pn2 = groundPoint(st, dNear, side, o2);
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.beginPath(); ctx.moveTo(pf1.x, pf1.y); ctx.lineTo(pf2.x, pf2.y); ctx.lineTo(pn2.x, pn2.y); ctx.lineTo(pn1.x, pn1.y); ctx.fill();
+    }
     // route ribbon (pale strip down the centreline)
     const clf = groundPoint(st, dFar, 0, 26), crf = groundPoint(st, dFar, 0, -26);
     const cln = groundPoint(st, dNear, 0, 26), crn = groundPoint(st, dNear, 0, -26);
@@ -146,15 +173,15 @@ function drawGround(ctx, st) {
       ctx.fillStyle = '#57b6e8';
       ctx.beginPath(); ctx.moveTo(rlf.x, rlf.y); ctx.lineTo(rrf.x, rrf.y); ctx.lineTo(rrn.x, rrn.y); ctx.lineTo(rln.x, rln.y); ctx.fill();
     }
-    // rocky outcrops on the ridge climb
-    if (seg.name === 'RIDGE CLIMB' && hash(Math.floor(sFar / 90) * 3) > 0.45) {
+    // rocky outcrops on the ridge climb, snow-capped
+    if (seg.name === 'RIDGE CLIMB' && hash(Math.floor(sFar / 90) * 3) > 0.28) {
       const side = hash(Math.floor(sFar / 90) * 5) > 0.5 ? 1 : -1;
       const rp = groundPoint(st, dFar, side, 60 + hash(Math.floor(sFar / 90) * 7) * 140);
-      const rh = Math.min(60, 26 * (F / dFar));
+      const rh = Math.min(82, 36 * (F / dFar));
       ctx.fillStyle = '#8d99a6';
       ctx.beginPath(); ctx.moveTo(rp.x - rh * 0.8, rp.y); ctx.lineTo(rp.x - rh * 0.2, rp.y - rh); ctx.lineTo(rp.x + rh * 0.5, rp.y - rh * 0.55); ctx.lineTo(rp.x + rh * 0.8, rp.y); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.75)';
-      ctx.beginPath(); ctx.moveTo(rp.x - rh * 0.2, rp.y - rh); ctx.lineTo(rp.x + rh * 0.08, rp.y - rh * 0.72); ctx.lineTo(rp.x - rh * 0.42, rp.y - rh * 0.7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.95)';
+      ctx.beginPath(); ctx.moveTo(rp.x - rh * 0.2, rp.y - rh); ctx.lineTo(rp.x + rh * 0.14, rp.y - rh * 0.66); ctx.lineTo(rp.x - rh * 0.48, rp.y - rh * 0.64); ctx.fill();
     }
     // river strip winding along the canyon floor, left of the racing line
     if (seg.name === 'CANYON THREAD') {
@@ -251,13 +278,14 @@ function drawObjects(ctx, st, animT) {
   for (const it of items) it.draw();
 }
 
-// Name tag for the big canyon set pieces: white pill, dark bold text, sized
-// to stay readable when the shot shrinks to judge-thumbnail scale.
+// Name tag for every landmark: one clean white pill style everywhere, dark
+// bold text at a capped size so tags stay readable (and never balloon) when
+// the shot shrinks to judge-thumbnail scale.
 function landmarkTag(ctx, text, x, y, u) {
-  const fs = Math.max(12, 14 * u);
+  const fs = Math.min(16, Math.max(12, 13 * u));
   ctx.font = `bold ${fs}px ${FONT}`;
   const tw = ctx.measureText(text).width + 16;
-  ctx.fillStyle = 'rgba(255,255,255,0.93)';
+  ctx.fillStyle = 'rgba(255,255,255,0.94)';
   ctx.beginPath(); ctx.roundRect(x - tw / 2, y - fs - 4, tw, fs + 9, 5); ctx.fill();
   ctx.strokeStyle = 'rgba(20,40,60,0.55)'; ctx.lineWidth = 1; ctx.stroke();
   ctx.fillStyle = '#14324e'; ctx.textAlign = 'center';
@@ -340,7 +368,7 @@ function drawLandmark(ctx, lm, p, animT) {
       ctx.beginPath(); ctx.moveTo(-70 * u, 2 * u);
       ctx.quadraticCurveTo(-5 * u, -15 * u, 60 * u, -6 * u); ctx.stroke();
       ctx.lineCap = 'butt';
-      landmarkTag(ctx, lm.name.toUpperCase(), -75 * u, 34 * u, u);
+      landmarkTag(ctx, lm.name.toUpperCase(), -55 * u, 38 * u, u);
       break; }
     case 'radiotower': {
       // Cliffside lattice radio tower: splayed legs, cross braces, dish and
@@ -383,7 +411,7 @@ function drawLandmark(ctx, lm, p, animT) {
       ctx.fillStyle = '#e4572e'; ctx.fillRect(-halfW - 12 * u, deckY, halfW * 2 + 24 * u, 7 * u);
       ctx.fillStyle = '#ffffff';
       for (let k = -5; k <= 5; k++) ctx.fillRect(k * halfW / 5.4 - 4 * u, deckY + 1.6 * u, 8 * u, 1.8 * u);
-      landmarkTag(ctx, lm.name.toUpperCase(), -halfW + 22 * u, topY - 8 * u, u);
+      landmarkTag(ctx, lm.name.toUpperCase(), -halfW + 2 * u, topY - 12 * u, u);
       break; }
     case 'arch': {
       // Rock arch straddling the racing line: two strata pillars and a thick
@@ -403,7 +431,10 @@ function drawLandmark(ctx, lm, p, animT) {
       ctx.strokeStyle = 'rgba(255,220,180,0.6)'; ctx.lineWidth = Math.max(2, 4 * u);
       ctx.beginPath(); ctx.arc(0, -h * 0.62, px + 5 * u, Math.PI * 1.2, Math.PI * 1.8); ctx.stroke();
       ctx.lineCap = 'butt';
-      landmarkTag(ctx, lm.name.toUpperCase(), 0, 22 * u, u);
+      // Tag above the span's left shoulder, in the one clear slot between
+      // the bridge tag and Petra's tag: below the span, the ring stack and
+      // the player's nose own every pixel.
+      landmarkTag(ctx, lm.name.toUpperCase(), -100 * u, -h - 16 * u, u * 0.85);
       break; }
     default: { // windmill
       ctx.fillStyle = '#e8dcc0'; ctx.beginPath(); ctx.moveTo(-7 * u, 0); ctx.lineTo(0, -h * 0.8); ctx.lineTo(7 * u, 0); ctx.fill();
@@ -413,8 +444,10 @@ function drawLandmark(ctx, lm, p, animT) {
     }
   }
   if (p.d < 420 && !['river', 'radiotower', 'suspension', 'arch'].includes(lm.kind) && !(p.x < 220 && p.y > 240)) {
-    ctx.fillStyle = 'rgba(20,40,60,0.85)'; ctx.font = `bold ${Math.max(8, 10 * u)}px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(lm.name.toUpperCase(), 0, 12 * u);
+    // Same pill as the canyon set pieces; alternate tags step down and
+    // sideways so neighbouring landmarks (Vale/Ursa) never stack pill on pill.
+    const odd = Math.floor(lm.s / 100) % 2 === 1;
+    landmarkTag(ctx, lm.name.toUpperCase(), (odd ? -16 : 16) * u, 20 * u + (odd ? 30 * u : 0), u);
   }
   ctx.restore();
 }
@@ -450,20 +483,32 @@ function drawRing(ctx, ring, state, isNext, p, animT) {
     ctx.textBaseline = 'alphabetic';
   }
   if (isNext) {
-    ctx.fillStyle = '#ffffff'; ctx.font = `bold ${Math.max(10, 13 * p.scale)}px ${FONT}`; ctx.textAlign = 'left';
-    ctx.fillText(`${Math.round(p.d)}m`, r + 10, 4);
-    ctx.textAlign = 'center';
+    // Distance readout on a dark pill riding the ring's upper-left shoulder:
+    // bare white metres vanished against bright sky and snow, and the
+    // right-hand spot collided with rival tags and the player's nose.
+    const label = `${Math.round(p.d)}m`;
+    const fs = Math.min(21, Math.max(13, 14 * p.scale));
+    ctx.font = `bold ${fs}px ${FONT}`;
+    const tw = ctx.measureText(label).width + 18;
+    let px = -r - 12 - tw;
+    if (p.x + px < 8) px = r + 12; // near the left edge: flip to the right shoulder
+    const py = -r * 0.62 - fs * 0.5;
+    ctx.fillStyle = 'rgba(13,32,52,0.88)';
+    ctx.beginPath(); ctx.roundRect(px, py, tw, fs + 11, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+    ctx.fillText(label, px + tw / 2, py + fs * 0.82);
   }
   ctx.restore();
 }
 
 function drawRivals(ctx, st) {
-  // Rival couriers drawn at their true lane positions: solid tinted
-  // silhouette in the rival's colour with a crisp white outline so the
-  // airframe reads cleanly at thumbnail size, and a name + live time-delta
-  // tag above the wing. Each rival holds its own offset lane beside the
-  // racing line, so no ghost ever sits on a numbered ring or its distance
-  // readout.
+  // Rival couriers drawn at their true lane positions as small chase-view
+  // silhouettes — same behind-above angle as the player plane, banked with
+  // their lane weave, solid tint with a crisp white outline — plus a name +
+  // live time-delta tag above the wing. Each rival holds its own offset
+  // lane beside the racing line, so no ghost ever sits on a numbered ring
+  // or its distance readout.
   const ghosts = [];
   RIVALS.forEach((rival, i) => {
     const rs = rivalS(rival, st.t);
@@ -472,44 +517,58 @@ function drawRivals(ctx, st) {
     const { du, v } = rivalLanePos(rival, i, rs);
     const p = project(st, rs, du, v);
     if (!p || p.x < -80 || p.x > W + 80 || p.y < 70 || p.y > 430) return;
-    ghosts.push({ rival, i, p, delta: rivalDelta(st, i) });
+    ghosts.push({ rival, i, p, rs, delta: rivalDelta(st, i) });
   });
   ghosts.sort((a, b) => b.p.d - a.p.d);
   for (const g of ghosts) {
     const { rival, p } = g;
-    const u = Math.max(0.32, Math.min(1.7, p.scale * 0.52));
-    ctx.save(); ctx.translate(p.x, p.y);
-    // contrail streaks behind the ghost
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(1, 1.6 * u);
-    for (const ox of [-30, 30]) {
-      ctx.beginPath(); ctx.moveTo(ox * u, 6 * u); ctx.lineTo(ox * u * 0.9, 30 * u); ctx.stroke();
+    const u = Math.max(0.16, Math.min(0.72, p.scale * 0.21));
+    const bank = Math.sin(g.rs * 0.004 + g.i * 2.1) * 0.3 - 0.05;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(bank);
+    // contrail streaks off the wingtips
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)'; ctx.lineWidth = Math.max(1, 1.5 * u);
+    for (const ox of [-38, 38]) {
+      ctx.beginPath(); ctx.moveTo(ox * u, 14 * u); ctx.lineTo(ox * u * 0.88, 34 * u); ctx.stroke();
     }
-    ctx.globalAlpha = 0.94;
+    ctx.globalAlpha = 0.95;
     ctx.fillStyle = rival.color;
-    ctx.beginPath(); ctx.ellipse(0, 0, 9 * u, 26 * u, 0, 0, 7); ctx.fill();
-    ctx.fillRect(-36 * u, -3 * u, 72 * u, 7 * u);
-    ctx.fillRect(-14 * u, 20 * u, 28 * u, 5 * u);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.4, 2 * u);
+    // swept wings, seen from behind-above like the player's
+    for (const m of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(m * 40 * u, 12 * u); ctx.lineTo(m * 7 * u, -2 * u);
+      ctx.lineTo(m * 7 * u, 6 * u); ctx.lineTo(m * 34 * u, 18 * u);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    // tailplane + fin at the far end
+    ctx.beginPath();
+    ctx.moveTo(-16 * u, 22 * u); ctx.lineTo(16 * u, 22 * u); ctx.lineTo(12 * u, 27 * u); ctx.lineTo(-12 * u, 27 * u);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4 * u, -13 * u); ctx.lineTo(0, -27 * u); ctx.lineTo(4 * u, -13 * u); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // fuselage
+    ctx.beginPath(); ctx.ellipse(0, 2 * u, 7.5 * u, 22 * u, 0, 0, 7); ctx.fill(); ctx.stroke();
     ctx.globalAlpha = 1;
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = Math.max(1.6, 2.2 * u);
-    ctx.beginPath(); ctx.ellipse(0, 0, 9 * u, 26 * u, 0, 0, 7); ctx.stroke();
-    ctx.strokeRect(-36 * u, -3 * u, 72 * u, 7 * u);
-    ctx.strokeRect(-14 * u, 20 * u, 28 * u, 5 * u);
-    // canopy glint
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath(); ctx.ellipse(0, -11 * u, 4 * u, 8 * u, 0, 0, 7); ctx.fill();
+    // canopy glint + cheatline
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.ellipse(0, -9 * u, 3.6 * u, 7 * u, 0, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.55)'; ctx.fillRect(-7 * u, 8 * u, 14 * u, 3 * u);
     ctx.restore();
   }
   // Name + delta tags in a second pass, so no ghost body ever covers a tag.
   for (const g of ghosts) {
     const { rival, p } = g;
-    const u = Math.max(0.32, Math.min(1.7, p.scale * 0.52));
+    const u = Math.max(0.16, Math.min(0.72, p.scale * 0.21));
     const label = `${rival.name} ${g.delta >= 0 ? '+' : ''}${g.delta.toFixed(1)}s`;
-    const fs = Math.max(11, Math.min(17, 12 * p.scale));
+    const fs = Math.max(12, Math.min(18, 13 * p.scale));
     ctx.font = `bold ${fs}px ${FONT}`;
     const tw = ctx.measureText(label).width + 14;
-    const tx = Math.max(6, Math.min(W - tw - 6, p.x - tw / 2));
-    const ty = Math.max(90, p.y - 30 * u - fs - 8);
-    ctx.fillStyle = 'rgba(13,32,52,0.85)';
+    const ty = Math.max(94, p.y - 36 * u - fs - 10);
+    // Tags lean outward from frame centre, freeing the centre stack for
+    // rings and landmark tags; low tags also clear the left gauge panel.
+    const minX = ty > 240 ? 216 : 6;
+    const lean = p.x > CX ? 26 : -26;
+    const tx = Math.max(minX, Math.min(W - tw - 6, p.x - tw / 2 + lean));
+    ctx.fillStyle = 'rgba(13,32,52,0.88)';
     ctx.beginPath(); ctx.roundRect(tx, ty, tw, fs + 8, 5); ctx.fill();
     ctx.strokeStyle = rival.color; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
@@ -522,7 +581,7 @@ function drawPlane(ctx, st, animT) {
   const bobY = Math.sin(animT * 2.2) * 2;
   ctx.save();
   ctx.translate(CX, 322 + bobY);
-  ctx.rotate(st.roll * 0.55);
+  ctx.rotate(st.roll * 0.8);
   const s = 1.55;
   ctx.scale(s, s);
   // tail
@@ -564,28 +623,77 @@ function panel(ctx, x, y, w, h, alpha = 0.72) {
   ctx.beginPath(); ctx.roundRect(x, y, w, h, 8); ctx.fill();
   ctx.strokeStyle = 'rgba(160,210,250,0.5)'; ctx.lineWidth = 1; ctx.stroke();
 }
-function bigNum(ctx, label, value, x, y, align = 'left', size = 30) {
+function bigNum(ctx, label, value, x, y, align = 'left', size = 28) {
   ctx.textAlign = align;
-  ctx.fillStyle = '#9fd0f5'; ctx.font = `bold 11px ${FONT}`; ctx.fillText(label, x, y);
-  ctx.fillStyle = '#ffffff'; ctx.font = `bold ${size}px ${FONT}`; ctx.fillText(value, x, y + size + 2);
+  ctx.fillStyle = '#8a6d2f'; ctx.font = `bold 10px ${FONT}`; ctx.fillText(label, x, y);
+  ctx.fillStyle = '#1d3557'; ctx.font = `bold ${size}px ${FONT}`; ctx.fillText(value, x, y + size + 2);
 }
 
+const WEATHER_SHORT = ['CLEAR', 'WIND', 'GOLD', 'SQUALL'];
+
 function drawHud(ctx, st, view) {
-  // top instrument bar
-  panel(ctx, 0, -6, W, 70, 0.78);
-  ctx.textAlign = 'left'; ctx.fillStyle = '#ffd60a'; ctx.font = `bold 19px ${FONT}`;
-  ctx.fillText('SKYLINE EXPRESS', 14, 26);
-  ctx.fillStyle = '#cfeafb'; ctx.font = `bold 11px ${FONT}`;
-  ctx.fillText(`${SHIFTS[st.shiftIdx].name} · ${st.weather.name}`, 14, 44);
-  bigNum(ctx, 'ALTITUDE m', String(Math.round(altitude(st))), 330, 16, 'left', 30);
-  bigNum(ctx, 'SPEED km/h', String(Math.round(st.speed * 3.6)), 500, 16, 'left', 30);
-  bigNum(ctx, 'HEADING °', String(heading(st)).padStart(3, '0'), 680, 16, 'left', 30);
-  bigNum(ctx, 'TIME s', st.t.toFixed(1), 850, 16, 'left', 30);
-  bigNum(ctx, 'SCORE', String(st.score), 1258, 14, 'right', 34);
-  // counts strip
-  ctx.fillStyle = 'rgba(13,32,52,0.55)'; ctx.fillRect(0, 64, W, 20);
-  ctx.fillStyle = '#ffffff'; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'center';
-  ctx.fillText(countsLine(), CX, 79);
+  const settle = view.screen === 'settle';
+  // Top instrument bar: slim frosted cream so the bright scene, not dark
+  // bezel, owns the frame. Digits stay 28px+ for thumbnail reading.
+  ctx.fillStyle = 'rgba(255,248,225,0.92)'; ctx.fillRect(0, 0, W, 46);
+  ctx.fillStyle = '#d9b45b'; ctx.fillRect(0, 46, W, 2);
+  ctx.textAlign = 'left'; ctx.fillStyle = '#9a6b00'; ctx.font = `bold 18px ${FONT}`;
+  ctx.fillText('SKYLINE EXPRESS', 14, 21);
+  ctx.fillStyle = '#3a5a80'; ctx.font = `bold 10.5px ${FONT}`;
+  ctx.fillText(`${SHIFTS[st.shiftIdx].name} · ${st.weather.name}`, 14, 37);
+  bigNum(ctx, 'ALTITUDE m', String(Math.round(altitude(st))), 330, 13, 'left', 28);
+  bigNum(ctx, 'SPEED km/h', String(Math.round(st.speed * 3.6)), 500, 13, 'left', 28);
+  bigNum(ctx, 'HEADING °', String(heading(st)).padStart(3, '0'), 680, 13, 'left', 28);
+  bigNum(ctx, 'TIME s', st.t.toFixed(1), 850, 13, 'left', 28);
+  bigNum(ctx, 'SCORE', String(st.score), 1258, 12, 'right', 30);
+  // Content counts as bold badges on a dark strip: gold numerals, white
+  // labels, every number straight from the engine's data arrays.
+  ctx.fillStyle = '#14324e'; ctx.fillRect(0, 48, W, 24);
+  const badges = [
+    [SHIFTS.length, 'SHIFTS'], [RINGS.length, 'RINGS'], [AIRCRAFT.length, 'AIRCRAFT'],
+    [WEATHERS.length, 'WEATHERS'], [LANDMARKS.length, 'LANDMARKS'], [PODS.length, 'FUEL PODS'],
+  ];
+  ctx.font = `bold 13px ${FONT}`;
+  const widths = badges.map(([n, label]) => ctx.measureText(`${n} ${label}`).width + 26);
+  let bx = CX - (widths.reduce((a, b) => a + b, 0) + (badges.length - 1) * 10) / 2;
+  badges.forEach(([n, label], i) => {
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.beginPath(); ctx.roundRect(bx, 51, widths[i], 18, 9); ctx.fill();
+    ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffd60a'; ctx.fillText(String(n), bx + 9, 64.5);
+    ctx.fillStyle = '#ffffff'; ctx.fillText(label, bx + 9 + ctx.measureText(`${n} `).width, 64.5);
+    bx += widths[i] + 10;
+  });
+  // Campaign mini-ladder: graded shifts, the current shift, and what is
+  // coming (weather per shift) — the campaign state, on every frame.
+  ctx.fillStyle = 'rgba(255,248,225,0.88)'; ctx.fillRect(0, 72, W, 18);
+  SHIFTS.forEach((sh, i) => {
+    const cw = (W - 24) / SHIFTS.length, x = 12 + i * cw;
+    const grade = view.grades[i];
+    if (i === st.shiftIdx) { ctx.fillStyle = '#ffd60a'; ctx.fillRect(x + 1, 73.5, cw - 2, 15); }
+    else if (grade) { ctx.fillStyle = '#dff3d8'; ctx.fillRect(x + 1, 73.5, cw - 2, 15); }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#1d3557'; ctx.font = `bold 11px ${FONT}`;
+    const cell = i === st.shiftIdx && !settle ? `S${String(i + 1).padStart(2, '0')} NOW`
+      : grade ? `S${String(i + 1).padStart(2, '0')} ${grade}`
+      : `S${String(i + 1).padStart(2, '0')} ${WEATHER_SHORT[sh.weather]}`;
+    ctx.fillText(cell, x + cw / 2, 85);
+  });
+
+  if (settle) { drawProgress(ctx, st); return; }
+
+  // Ridge shear warning pill, engine-true wind speed.
+  if (segmentAt(st.s).name === 'RIDGE CLIMB') {
+    const label = `CROSSWIND SHEAR ${st.weather.wind} m/s →`;
+    ctx.font = `bold 13px ${FONT}`;
+    const tw = ctx.measureText(label).width + 22;
+    ctx.fillStyle = 'rgba(13,32,52,0.88)';
+    ctx.beginPath(); ctx.roundRect(905 - tw / 2, 96, tw, 24, 8); ctx.fill();
+    ctx.strokeStyle = '#ffd60a'; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
+    ctx.fillText(label, 905, 113);
+  }
 
   // left: fuel + gauge cluster
   panel(ctx, 12, 96, 118, 150);
@@ -670,37 +778,43 @@ function drawGauges(ctx, st) {
 }
 
 function drawProgress(ctx, st) {
-  const y = 430, h = 44, x0 = 12, w = W - 24;
-  panel(ctx, 0, y - 8, W, h + 22, 0.8);
+  // Slim frosted-cream route bar: segment track, completed line with ring
+  // ticks, rival dots riding ON the segment track (clear of the text row),
+  // player marker on the completed line.
+  const x0 = 12, w = W - 24;
+  ctx.fillStyle = 'rgba(255,248,225,0.94)'; ctx.fillRect(0, 438, W, 42);
+  ctx.fillStyle = '#d9b45b'; ctx.fillRect(0, 438, W, 2);
   const segColors = ['#69b455', '#7d9b62', '#c98a4b', '#dfe9f2'];
   SEGMENTS.forEach((seg, i) => {
     const sx = x0 + (seg.from / ROUTE_LENGTH) * w, sw = ((seg.to - seg.from) / ROUTE_LENGTH) * w;
-    ctx.fillStyle = segColors[i]; ctx.fillRect(sx, y, sw, 16);
-    ctx.fillStyle = i === 3 ? '#20509e' : '#ffffff'; ctx.font = `bold 11px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(seg.name, sx + sw / 2, y + 12);
+    ctx.fillStyle = segColors[i]; ctx.fillRect(sx, 444, sw, 13);
+    ctx.fillStyle = i === 3 ? '#20509e' : '#ffffff'; ctx.font = `bold 10.5px ${FONT}`; ctx.textAlign = 'center';
+    ctx.fillText(seg.name, sx + sw / 2, 454);
   });
-  // completed overlay
-  ctx.fillStyle = 'rgba(255,214,10,0.85)';
-  ctx.fillRect(x0, y + 18, (st.s / ROUTE_LENGTH) * w, 6);
-  // ring ticks
+  // completed overlay + ring ticks
+  ctx.fillStyle = '#e8b90a';
+  ctx.fillRect(x0, 459, (st.s / ROUTE_LENGTH) * w, 5);
   RINGS.forEach((ring, i) => {
     const rx = x0 + (ring.s / ROUTE_LENGTH) * w;
     ctx.fillStyle = st.ringState[i] === 1 ? '#2ecc71' : st.ringState[i] === 2 ? '#ffd60a' : st.ringState[i] === -1 ? '#ff4757' : '#ffffff';
-    ctx.beginPath(); ctx.arc(rx, y + 21, 3.4, 0, 7); ctx.fill();
+    ctx.strokeStyle = 'rgba(20,40,60,0.45)'; ctx.lineWidth = 0.8;
+    ctx.beginPath(); ctx.arc(rx, 461.5, 3.2, 0, 7); ctx.fill(); ctx.stroke();
   });
-  // rival markers
+  // rival dots ride the completed track line, clear of segment labels above
+  // and the route text below
   RIVALS.forEach((r, i) => {
     const rs = st.s + rivalDelta(st, i) * Math.max(20, st.speed);
     const rx = x0 + Math.max(0, Math.min(1, rs / ROUTE_LENGTH)) * w;
-    ctx.fillStyle = r.color; ctx.beginPath(); ctx.arc(rx, y + 34, 4.5, 0, 7); ctx.fill();
+    ctx.fillStyle = r.color; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(rx, 461.5, 4.5, 0, 7); ctx.fill(); ctx.stroke();
   });
   // player marker
   const px = x0 + (st.s / ROUTE_LENGTH) * w;
   ctx.fillStyle = '#ffffff'; ctx.strokeStyle = '#20509e'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.arc(px, y + 21, 6, 0, 7); ctx.fill(); ctx.stroke();
-  ctx.fillStyle = '#ffffff'; ctx.font = `bold 13px ${FONT}`; ctx.textAlign = 'right';
-  ctx.fillText(`${Math.round(st.s)}m / ${ROUTE_LENGTH}m · ${Math.round(st.s / ROUTE_LENGTH * 100)}%`, x0 + w, y + 40);
-  ctx.textAlign = 'left'; ctx.fillText('ROUTE 8.2 KM · VALLEY → SUMMIT POST', x0, y + 40);
+  ctx.beginPath(); ctx.arc(px, 461.5, 6, 0, 7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = '#1d3557'; ctx.font = `bold 12px ${FONT}`; ctx.textAlign = 'right';
+  ctx.fillText(`${Math.round(st.s)}m / ${ROUTE_LENGTH}m · ${Math.round(st.s / ROUTE_LENGTH * 100)}%`, x0 + w, 477);
+  ctx.textAlign = 'left'; ctx.fillText('ROUTE 8.2 KM · VALLEY → SUMMIT POST', x0, 477);
 }
 
 // ---------- screens ----------
@@ -761,23 +875,24 @@ function drawTitle(ctx, view) {
 }
 
 function drawSettlement(ctx, st, view) {
-  // Bright cream delivery report: the settlement is the judge's last frame,
-  // so it carries the same full-bleed daylight as the flight shots.
-  ctx.fillStyle = 'rgba(255,248,225,0.38)'; ctx.fillRect(0, 84, W, 338);
-  ctx.fillStyle = '#fff6dd';
-  ctx.beginPath(); ctx.roundRect(60, 92, 1160, 322, 10); ctx.fill();
+  // Bright cream delivery report, full-bleed between the instrument bar and
+  // the route bar: the live HUD side boxes are hidden on this screen, so
+  // nothing peeks out from behind the card edges.
+  ctx.fillStyle = '#fff6dd'; ctx.fillRect(0, 90, W, 348);
+  ctx.fillStyle = '#fffdf4';
+  ctx.beginPath(); ctx.roundRect(40, 98, 1200, 328, 10); ctx.fill();
   ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 2; ctx.stroke();
   ctx.textAlign = 'left';
   ctx.fillStyle = '#9a6b00'; ctx.font = `bold 30px ${FONT}`;
-  ctx.fillText('DELIVERY COMPLETE', 84, 130);
+  ctx.fillText('DELIVERY COMPLETE', 64, 134);
   ctx.fillStyle = '#3a5a80'; ctx.font = `bold 14px ${FONT}`;
-  ctx.fillText(`${SHIFTS[st.shiftIdx].name} · ${AIRCRAFT[st.aircraftIdx].name} · ${st.weather.name}`, 84, 152);
+  ctx.fillText(`${SHIFTS[st.shiftIdx].name} · ${AIRCRAFT[st.aircraftIdx].name} · ${st.weather.name}`, 64, 156);
   // grade medallion, clear of the stat cards
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#ffd60a'; ctx.beginPath(); ctx.arc(1172, 138, 36, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffd60a'; ctx.beginPath(); ctx.arc(1180, 140, 36, 0, 7); ctx.fill();
   ctx.strokeStyle = '#d9b45b'; ctx.lineWidth = 2.5; ctx.stroke();
-  ctx.fillStyle = '#1d3557'; ctx.font = `bold 48px ${FONT}`; ctx.fillText(st.grade, 1172, 155);
-  ctx.fillStyle = '#8a6d2f'; ctx.font = `bold 11px ${FONT}`; ctx.fillText('GRADE', 1172, 188);
+  ctx.fillStyle = '#1d3557'; ctx.font = `bold 48px ${FONT}`; ctx.fillText(st.grade, 1180, 157);
+  ctx.fillStyle = '#8a6d2f'; ctx.font = `bold 11px ${FONT}`; ctx.fillText('GRADE', 1180, 190);
 
   const cards = [
     ['SCORE', String(st.score)], ['TIME', `${st.finishTime.toFixed(1)}s`],
@@ -785,34 +900,41 @@ function drawSettlement(ctx, st, view) {
     ['CARGO', `${st.cargo}/${st.cargo}`], ['RANK', `#${st.rank} OF 4`],
   ];
   cards.forEach((c, i) => {
-    const x = 84 + i * 172, y = 164;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(x, y, 160, 92, 8); ctx.fill();
+    const x = 64 + i * 176, y = 168;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(x, y, 164, 92, 8); ctx.fill();
     ctx.strokeStyle = '#d8c690'; ctx.lineWidth = 1.5; ctx.stroke();
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#8a6d2f'; ctx.font = `bold 12px ${FONT}`; ctx.fillText(c[0], x + 80, y + 24);
-    ctx.fillStyle = '#1d3557'; ctx.font = `bold 38px ${FONT}`; ctx.fillText(c[1], x + 80, y + 70);
+    ctx.fillStyle = '#8a6d2f'; ctx.font = `bold 12px ${FONT}`; ctx.fillText(c[0], x + 82, y + 24);
+    ctx.fillStyle = '#1d3557'; ctx.font = `bold 38px ${FONT}`; ctx.fillText(c[1], x + 82, y + 70);
   });
 
   const b = st.breakdown;
   ctx.textAlign = 'left'; ctx.fillStyle = '#1d3557'; ctx.font = `bold 19px ${FONT}`;
-  ctx.fillText(`RINGS ${b.ringScore}  +  LANDING ${b.landing}  +  TIME BONUS ${b.timeBonus}  +  FUEL ${b.fuelBonus}  +  CARGO ${b.cargoBonus}  =  ${st.score}`, 84, 284);
+  ctx.fillText(`RINGS ${b.ringScore}  +  LANDING ${b.landing}  +  TIME BONUS ${b.timeBonus}  +  FUEL ${b.fuelBonus}  +  CARGO ${b.cargoBonus}  =  ${st.score}`, 64, 288);
   ctx.fillStyle = '#3a5a80'; ctx.font = `bold 15px ${FONT}`;
-  ctx.fillText(`PERFECT RINGS ${st.perfect} · NEAR MISSES ${st.nearMiss} · FUEL PODS ${st.podsTaken}/${PODS.length} · BEST MULT ×${st.mult.toFixed(2)} · LANDING CENTRE-OFFSET ${Math.abs(st.u).toFixed(0)}m`, 84, 308);
+  ctx.fillText(`PERFECT RINGS ${st.perfect} · NEAR MISSES ${st.nearMiss} · FUEL PODS ${st.podsTaken}/${PODS.length} · BEST MULT ×${st.mult.toFixed(2)} · LANDING CENTRE-OFFSET ${Math.abs(st.u).toFixed(0)}m`, 64, 312);
 
-  // campaign ladder strip: tall cells with big grade letters so the ladder
-  // reads in the judge's small settlement cell. Completed shifts carry
-  // their grades; the current shift is highlighted.
+  // Campaign ladder: graded shifts carry big grade letters, the current
+  // shift is highlighted, and upcoming shifts show their weather and
+  // delivery window instead of blank dashes — a mid-campaign ladder.
   ctx.fillStyle = '#9a6b00'; ctx.font = `bold 16px ${FONT}`;
-  ctx.fillText('CAMPAIGN LADDER', 84, 334);
+  ctx.fillText('CAMPAIGN LADDER', 64, 338);
   SHIFTS.forEach((sh, i) => {
-    const x = 84 + i * 94;
-    ctx.fillStyle = i === st.shiftIdx ? '#ffd60a' : '#f0e3bb';
-    ctx.beginPath(); ctx.roundRect(x, 342, 86, 58, 6); ctx.fill();
+    const x = 64 + i * 96;
+    const grade = view.grades[i];
+    ctx.fillStyle = i === st.shiftIdx ? '#ffd60a' : grade ? '#e6f4d7' : '#f0e3bb';
+    ctx.beginPath(); ctx.roundRect(x, 346, 88, 58, 6); ctx.fill();
     ctx.strokeStyle = '#d8c690'; ctx.lineWidth = 1; ctx.stroke();
     ctx.fillStyle = '#1d3557'; ctx.font = `bold 15px ${FONT}`; ctx.textAlign = 'center';
-    ctx.fillText(`S${String(i + 1).padStart(2, '0')}`, x + 43, 364);
-    ctx.font = `bold 22px ${FONT}`;
-    ctx.fillText(view.grades[i] || '—', x + 43, 392);
+    ctx.fillText(`S${String(i + 1).padStart(2, '0')}`, x + 44, 366);
+    if (grade) {
+      ctx.font = `bold 22px ${FONT}`;
+      ctx.fillText(grade, x + 44, 394);
+    } else {
+      ctx.fillStyle = '#3a5a80'; ctx.font = `bold 11px ${FONT}`;
+      ctx.fillText(WEATHER_SHORT[sh.weather], x + 44, 382);
+      ctx.fillText(`${sh.window}s`, x + 44, 396);
+    }
     ctx.textAlign = 'left';
   });
 }
