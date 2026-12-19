@@ -9,7 +9,7 @@ import { ROUTE_LENGTH, SEGMENTS, RINGS, PODS, LANDMARKS, AIRCRAFT, SHIFTS, RIVAL
 import { altitude, heading, rivalS, rivalLanePos, rivalDelta } from './engine.js';
 
 const W = 1280, H = 480;
-const SCENE_Y = 80, SCENE_H = 358; // scene viewport between HUD bars
+const SCENE_Y = 62, SCENE_H = 376; // scene viewport between HUD bars
 const FOCAL = 540;
 
 function hash(n) { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
@@ -53,7 +53,7 @@ function groundColor(s, u, y) {
     if (Math.abs(u - riverU) < 17) return '#4aa8e8';
   }
   if (s >= 2000 && s < 4500 && y > base + 55) return '#f2f8ff'; // snow caps
-  if (s >= 2000 && s < 4500 && y > base + 30) return '#a9b79b'; // rocky shoulder
+  if (s >= 2000 && s < 4500 && y > base + 30) return '#93a883'; // rocky shoulder
   if (s >= 4500 && s < 6500) {
     const band = Math.floor((y - base) / 34) % 3;
     if (Math.abs(u) > 92) return ['#c98a4b', '#b97a3e', '#d99a5b'][band];
@@ -100,7 +100,7 @@ function proj(cam, s, u, y) {
 function drawSky(ctx, st, cam) {
   const seg = segmentAt(st.s);
   const g = ctx.createLinearGradient(0, SCENE_Y, 0, cam.horizon + 60);
-  g.addColorStop(0, '#4aa3e8'); g.addColorStop(0.55, seg.sky); g.addColorStop(1, '#e8f6ff');
+  g.addColorStop(0, '#2f8fe0'); g.addColorStop(0.5, '#57aef0'); g.addColorStop(1, '#bfe6ff');
   ctx.fillStyle = g; ctx.fillRect(0, SCENE_Y, W, SCENE_H);
   // sun with rays, upper right
   const sx = 1085, sy = SCENE_Y + 52;
@@ -145,7 +145,7 @@ function drawSky(ctx, st, cam) {
   }
   // distance haze so far terrain melts into the sky instead of ending in a hard edge
   const hz = ctx.createLinearGradient(0, cam.horizon - 46, 0, cam.horizon + 44);
-  hz.addColorStop(0, 'rgba(210,234,250,0)'); hz.addColorStop(0.55, 'rgba(210,234,250,0.28)'); hz.addColorStop(1, 'rgba(210,234,250,0)');
+  hz.addColorStop(0, 'rgba(190,224,248,0)'); hz.addColorStop(0.55, 'rgba(190,224,248,0.16)'); hz.addColorStop(1, 'rgba(190,224,248,0)');
   ctx.fillStyle = hz; ctx.fillRect(0, cam.horizon - 46, W, 90);
   // valley horizon: headland hills left and right so the skyline is never empty
   if (st.s < 2100) {
@@ -198,7 +198,7 @@ function drawGround(ctx, st, cam) {
       ctx.moveTo(p00.x, p00.y); ctx.lineTo(p01.x, p01.y); ctx.lineTo(p11.x, p11.y); ctx.lineTo(p10.x, p10.y);
       ctx.closePath(); ctx.fill();
       // slope shading: darker when the quad falls away to the right
-      const shade = clamp((y01 - y00) * 0.009, -0.2, 0.2);
+      const shade = clamp((y01 - y00) * 0.012, -0.26, 0.26);
       if (Math.abs(shade) > 0.03) {
         ctx.fillStyle = shade > 0 ? `rgba(255,255,255,${shade})` : `rgba(20,40,20,${-shade})`;
         ctx.fill();
@@ -310,7 +310,8 @@ function drawObjects(ctx, st, cam) {
     const p = proj(cam, o.s, o.u, gy);
     if (!p || p.x < -220 || p.x > W + 220) continue;
     if (p.dz < 260 && (p.x < 36 || p.x > W - 36)) continue; // near objects hugging the edge read as artifacts
-    if ((o.kind === 'tree' || o.kind === 'house' || o.kind === 'rock') && p.dz > 1150) continue; // far micro-objects are pixel noise
+    if ((o.kind === 'tree' || o.kind === 'house' || o.kind === 'rock') && p.dz > 850) continue; // far micro-objects are pixel noise
+    if ((o.kind === 'tree' || o.kind === 'house') && p.dz > 480 && gy - terrainH(o.s) > 120) continue; // nothing floats on high far slopes
     const k = p.k;
     const hPx = (o.h || 14) * k;
     ctx.save(); ctx.translate(p.x, p.y);
@@ -581,18 +582,19 @@ function drawRings(ctx, st, cam) {
       ctx.moveTo(p.x + rPx * 0.7, p.y + rPx * 0.62); ctx.lineTo(ps ? ps.x + rPx * 0.5 : p.x, ps ? ps.y : p.y + rPx * 2);
       ctx.stroke();
     }
-    // number
+    // number (nudged up when the distance tag rides inside the hoop)
     if (rPx > 13) {
+      const numY = p.y + (isNext && rPx >= 30 ? -rPx * 0.16 : rPx * 0.03);
       ctx.font = `900 ${rPx * 0.92}px system-ui, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.lineWidth = Math.max(2, rPx * 0.1); ctx.strokeStyle = 'rgba(255,255,255,0.9)';
-      ctx.strokeText(String(ring.n), p.x, p.y + rPx * 0.03);
+      ctx.strokeText(String(ring.n), p.x, numY);
       ctx.fillStyle = state === -1 ? '#7d8894' : col;
-      ctx.fillText(String(ring.n), p.x, p.y + rPx * 0.03);
+      ctx.fillText(String(ring.n), p.x, numY);
       ctx.textBaseline = 'alphabetic';
     }
-    if (isNext && p.dz < 900) {
-      // distance tag inside the hoop's lower arc, clear of the event banner above
+    if (isNext && p.dz < 900 && rPx >= 30) {
+      // distance tag inside the hoop, under the number and clear of the stroke
       const dist = Math.round(ring.s - st.s);
       const label = `${dist}m`;
       ctx.font = `900 ${clamp(15 * p.k, 11, 26)}px system-ui, sans-serif`;
@@ -815,12 +817,14 @@ function pill(ctx, x, y, text, bg, fg, font = '800 12.5px system-ui, sans-serif'
 
 function drawHud(ctx, st, view, cam) {
   const plane = AIRCRAFT[st.aircraftIdx];
-  // top bar: title + big flight numbers
-  ctx.fillStyle = '#fdf6e0'; ctx.fillRect(0, 0, W, 54);
+  // top bar: title + big flight numbers + content counts on one compact bar
+  ctx.fillStyle = '#fdf6e0'; ctx.fillRect(0, 0, W, 62);
   ctx.fillStyle = '#b8860b'; ctx.font = '900 21px system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('SKYLINE EXPRESS', 14, 24);
+  ctx.fillText('SKYLINE EXPRESS', 14, 23);
   ctx.fillStyle = '#5b6b7c'; ctx.font = '700 11.5px system-ui, sans-serif';
-  ctx.fillText(`${SHIFTS[st.shiftIdx].name} · ${plane.name} · ${st.weather.name}`, 14, 42);
+  ctx.fillText(`${SHIFTS[st.shiftIdx].name} · ${plane.name} · ${st.weather.name}`, 14, 40);
+  ctx.fillStyle = '#8a6d1f'; ctx.font = '800 11.5px system-ui, sans-serif';
+  ctx.fillText(countsLine(), 14, 56);
   const stats = [
     ['ALTITUDE m', String(Math.round(altitude(st)))],
     ['SPEED km/h', String(Math.round(st.speed * 3.6))],
@@ -832,17 +836,11 @@ function drawHud(ctx, st, view, cam) {
   stats.forEach(([label, val], i) => {
     ctx.textAlign = 'right';
     ctx.fillStyle = '#8a97a5'; ctx.font = '700 10px system-ui, sans-serif';
-    ctx.fillText(label, statRight[i], 16);
-    ctx.fillStyle = '#16324f'; ctx.font = '900 27px system-ui, sans-serif';
-    ctx.fillText(val, statRight[i], 44);
+    ctx.fillText(label, statRight[i], 17);
+    ctx.fillStyle = '#16324f'; ctx.font = '900 28px system-ui, sans-serif';
+    ctx.fillText(val, statRight[i], 46);
   });
   ctx.textAlign = 'left';
-  // counts strip (all counts from data arrays)
-  ctx.fillStyle = '#16324f'; ctx.fillRect(0, 54, W, 26);
-  let px = 250;
-  for (const part of countsLine().split(' · ')) {
-    px += pill(ctx, px, 56.5, part, '#fdf6e0', '#16324f', '800 12px system-ui, sans-serif');
-  }
   // (shift ladder lives on the title selector and the settlement panel;
   // the flight view keeps the scene tall instead of stacking bars)
   if (view.screen === 'settle' || view.screen === 'title') { drawRouteStrip(ctx, st); return; }
@@ -931,7 +929,7 @@ function panel(ctx, x, y, w, h) {
 }
 
 function drawRouteStrip(ctx, st) {
-  const y = SCENE_Y + SCENE_H + 6, h = 36;
+  const y = SCENE_Y + SCENE_H + 4, h = 36;
   ctx.fillStyle = '#fdf6e0'; ctx.fillRect(0, SCENE_Y + SCENE_H, W, H - SCENE_Y - SCENE_H);
   const x0 = 14, x1 = W - 14;
   for (const seg of SEGMENTS) {
@@ -961,9 +959,9 @@ function drawRouteStrip(ctx, st) {
   ctx.fillStyle = '#16324f';
   ctx.beginPath(); ctx.moveTo(px, y + 11); ctx.lineTo(px - 5.4, y + 2); ctx.lineTo(px + 5.4, y + 2); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#40536a'; ctx.font = '700 11px system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText('ROUTE 8.2 KM · VALLEY → SUMMIT', x0, y + 38);
+  ctx.fillText('ROUTE 8.2 KM · VALLEY → SUMMIT', x0, y + 34);
   ctx.textAlign = 'right';
-  ctx.fillText(`${Math.round(st.s)}m / ${ROUTE_LENGTH}m · ${Math.round((st.s / ROUTE_LENGTH) * 100)}%`, x1, y + 38);
+  ctx.fillText(`${Math.round(st.s)}m / ${ROUTE_LENGTH}m · ${Math.round((st.s / ROUTE_LENGTH) * 100)}%`, x1, y + 34);
 }
 
 // ---------- settlement ----------
@@ -977,8 +975,8 @@ function drawSettlement(ctx, st, view) {
     ctx.fillRect(-3.4, -1.8, 6.8, 3.6); ctx.restore();
   }
   // panel across the upper scene; the landed plane + platform stay visible below
-  const px = 60, py = SCENE_Y + 8, pw = W - 120, ph = 210;
-  ctx.fillStyle = 'rgba(253,246,224,0.97)';
+  const px = 60, py = SCENE_Y + 8, pw = W - 120, ph = 190;
+  ctx.fillStyle = 'rgba(253,246,224,0.95)';
   ctx.beginPath(); ctx.roundRect(px, py, pw, ph, 14); ctx.fill();
   ctx.strokeStyle = '#d9a441'; ctx.lineWidth = 2.6; ctx.stroke();
   ctx.fillStyle = '#b8860b'; ctx.font = '900 30px system-ui, sans-serif'; ctx.textAlign = 'left';
@@ -1001,18 +999,18 @@ function drawSettlement(ctx, st, view) {
   ];
   const bw = (pw - 44 - 5 * 10) / 6;
   boxes.forEach(([label, val], i) => {
-    const bx = px + 22 + i * (bw + 10), by = py + 70;
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 62, 9); ctx.fill();
+    const bx = px + 22 + i * (bw + 10), by = py + 64;
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.roundRect(bx, by, bw, 58, 9); ctx.fill();
     ctx.strokeStyle = '#d9c48a'; ctx.lineWidth = 1.6; ctx.stroke();
     ctx.fillStyle = '#8a97a5'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(label, bx + bw / 2, by + 19);
+    ctx.fillText(label, bx + bw / 2, by + 18);
     ctx.fillStyle = '#16324f'; ctx.font = '900 27px system-ui, sans-serif';
-    ctx.fillText(val, bx + bw / 2, by + 50);
+    ctx.fillText(val, bx + bw / 2, by + 47);
   });
   ctx.fillStyle = '#40536a'; ctx.font = '800 17.5px system-ui, sans-serif'; ctx.textAlign = 'left';
-  ctx.fillText(`RINGS ${b.ringScore} + LANDING ${b.landing} + TIME BONUS ${b.timeBonus} + FUEL ${b.fuelBonus} + CARGO ${b.cargoBonus} = ${st.score}`, px + 22, py + 158);
+  ctx.fillText(`RINGS ${b.ringScore} + LANDING ${b.landing} + TIME BONUS ${b.timeBonus} + FUEL ${b.fuelBonus} + CARGO ${b.cargoBonus} = ${st.score}`, px + 22, py + 146);
   ctx.font = '700 13.5px system-ui, sans-serif';
-  ctx.fillText(`PERFECT RINGS ${st.perfect} · NEAR MISSES ${st.nearMiss} · FUEL PODS ${st.podsTaken}/${PODS.length} · BEST MULT ×${st.mult.toFixed(2)} · LANDING CENTRE-OFFSET ${Math.round(Math.abs(st.u))}m`, px + 22, py + 182);
+  ctx.fillText(`PERFECT RINGS ${st.perfect} · NEAR MISSES ${st.nearMiss} · FUEL PODS ${st.podsTaken}/${PODS.length} · BEST MULT ×${st.mult.toFixed(2)} · LANDING CENTRE-OFFSET ${Math.round(Math.abs(st.u))}m`, px + 22, py + 168);
   // campaign ladder
   ctx.fillStyle = '#b8860b'; ctx.font = '800 12px system-ui, sans-serif';
   ctx.fillText('CAMPAIGN LADDER', px + 22, py + ph - 8);
