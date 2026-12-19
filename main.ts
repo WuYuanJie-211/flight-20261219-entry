@@ -29,8 +29,10 @@ const caps: DossierCaps = {
 };
 
 try {
-  writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
-  console.log('dossier.json written');
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  const bytes = Buffer.byteLength(dossier);
+  console.log(`dossier.json written (${bytes} bytes, ${1572864 - bytes} under the 1.5 MiB cap)`);
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(`main.ts: no dossier.json written: ${err.message}`);

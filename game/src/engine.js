@@ -142,6 +142,7 @@ function finish(st) {
   const low = Math.max(0, 1 - Math.abs(st.v - 14) / 60);
   const slow = Math.max(0, 1 - Math.max(0, st.speed - 40) / 70);
   st.landing = Math.round(400 * centre * (0.5 + 0.5 * low) * (0.5 + 0.5 * slow));
+  st.speed = 0; // stopped on the summit platform: the parked plane reads 0 km/h
   const timeBonus = Math.max(0, Math.round((SHIFTS[st.shiftIdx].window - st.t) * 12));
   const fuelBonus = Math.round(st.fuel * 4);
   const cargoBonus = st.cargo * 150;

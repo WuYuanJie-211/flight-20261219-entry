@@ -20,6 +20,7 @@ const view = {
   // already flown and graded; later shifts earn their grades on delivery.
   grades: SHIFTS.map((_, i) => (i === 0 ? 'A' : i === 1 ? 'S' : '')),
   autopilot: false,
+  cockpit: false,
   sound: true,
 };
 
@@ -100,6 +101,7 @@ function handleKey(k) {
     if (k === 'p' || k === 'escape') view.screen = 'pause';
     else if (k === 'r') startFlight();
     else if (k === 'h') { view.autopilot = !view.autopilot; blip(view.autopilot ? 740 : 440, 0.1); }
+    else if (k === 'c') { view.cockpit = !view.cockpit; blip(view.cockpit ? 620 : 500, 0.09); }
     else if (k === 'm') { view.sound = !view.sound; if (engineGain) engineGain.gain.value = 0; }
     return;
   }
@@ -147,12 +149,13 @@ function currentInput() {
 // ---------- shot staging ----------
 // ?shot=cover|ridge|canyon|settle&seed=N : one autopilot flight (Shift 3,
 // MULE-3) frozen at four consecutive moments of the real simulation.
-const SHOT_TARGETS = { cover: 1420, ridge: 3320, canyon: 5260, settle: Infinity };
+const SHOT_TARGETS = { cover: 1420, ridge: 3320, ridgepit: 3320, canyon: 5260, settle: Infinity };
 function stageShot(name) {
   const st = newFlight(2, 0);
   flyAutopilotTo(st, SHOT_TARGETS[name]);
   view.st = st;
   view.shiftIdx = 2; view.aircraftIdx = 0;
+  view.cockpit = name === 'ridgepit';
   view.animT = st.t;
   if (name === 'settle') {
     view.grades[0] = 'A'; view.grades[1] = 'S'; view.grades[2] = st.grade;
