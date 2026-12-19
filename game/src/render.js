@@ -28,8 +28,8 @@ export function groundY(s, u) {
     if (u < coastU + 26) return base - 3; // shore shelf
     return y;
   }
-  if (s < 4500) { // ridge climb: mountains shoulder both sides
-    const m = Math.pow(Math.max(0, au - 110), 1.12) * 0.62;
+  if (s < 4500) { // ridge climb: mountains shoulder both sides, skyline kept below the sky band
+    const m = Math.pow(Math.max(0, au - 150), 1.12) * 0.42;
     return base + m + 26 * Math.sin(s * 0.004 + u * 0.008) * Math.min(1, au / 220);
   }
   if (s < 6500) { // canyon: flat floor, strata walls
@@ -85,7 +85,7 @@ function makeCam(st, cockpit) {
     s: camS,
     x: routeX(camS) + st.u * (cockpit ? 1 : 0.52),
     y: planeY + (cockpit ? 5 : 24),
-    horizon: SCENE_Y + SCENE_H * 0.34 + st.pitch * 26 + look,
+    horizon: SCENE_Y + SCENE_H * 0.40 + st.pitch * 26 + look,
     cockpit,
   };
 }
@@ -200,7 +200,8 @@ function drawGround(ctx, st, cam) {
       // slope shading: darker when the quad falls away to the right
       const shade = clamp((y01 - y00) * 0.012, -0.26, 0.26);
       if (Math.abs(shade) > 0.03) {
-        ctx.fillStyle = shade > 0 ? `rgba(255,255,255,${shade})` : `rgba(20,40,20,${-shade})`;
+        // sunlit faces warm, shadow faces cool blue-grey — no flat white-out
+        ctx.fillStyle = shade > 0 ? `rgba(255,244,214,${shade})` : `rgba(70,100,145,${-shade * 1.15})`;
         ctx.fill();
       }
     }
@@ -594,16 +595,16 @@ function drawRings(ctx, st, cam) {
       ctx.textBaseline = 'alphabetic';
     }
     if (isNext && p.dz < 900 && rPx >= 30) {
-      // distance tag inside the hoop, under the number and clear of the stroke
+      // distance readout inside the hoop: outlined white text, no heavy pill
       const dist = Math.round(ring.s - st.s);
       const label = `${dist}m`;
-      ctx.font = `900 ${clamp(15 * p.k, 11, 26)}px system-ui, sans-serif`;
-      const tw = ctx.measureText(label).width;
-      const ty = p.y + rPx * 0.52;
-      ctx.fillStyle = '#16324f';
-      ctx.beginPath(); ctx.roundRect(p.x - tw / 2 - 8, ty - 13, tw + 16, 26, 7); ctx.fill();
-      ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center';
-      ctx.fillText(label, p.x, ty + 6);
+      ctx.font = `900 ${clamp(13.5 * p.k, 10, 22)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(22,50,79,0.85)';
+      ctx.strokeText(label, p.x, p.y + rPx * 0.5);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(label, p.x, p.y + rPx * 0.5);
+      ctx.textBaseline = 'alphabetic';
     }
     if (state === 2 || state === 1) {
       ctx.strokeStyle = state === 2 ? '#ffb703' : '#37c978';
@@ -731,7 +732,7 @@ function drawRivals(ctx, st, cam) {
     ctx.font = `900 ${clamp(11.5 * p.k, 9.5, 16)}px system-ui, sans-serif`;
     const tw = ctx.measureText(label).width;
     const ty = p.y - 62 * scale - 20 - i * 8;
-    ctx.fillStyle = 'rgba(22,50,79,0.88)';
+    ctx.fillStyle = 'rgba(22,50,79,0.76)';
     ctx.beginPath(); ctx.roundRect(p.x - tw / 2 - 6, ty - 13, tw + 12, 19, 6); ctx.fill();
     ctx.fillStyle = rival.color; ctx.textAlign = 'center';
     ctx.fillText(label, p.x, ty + 1);
@@ -889,7 +890,7 @@ function drawHud(ctx, st, view, cam) {
     const label = `CROSSWIND ${wind > 0 ? '→' : '←'} ${Math.abs(wind).toFixed(0)} m/s`;
     ctx.font = '900 13px system-ui, sans-serif';
     const tw = ctx.measureText(label).width;
-    ctx.fillStyle = 'rgba(22,50,79,0.92)';
+    ctx.fillStyle = 'rgba(22,50,79,0.72)';
     ctx.beginPath(); ctx.roundRect(192, SCENE_Y + 12, tw + 18, 24, 7); ctx.fill();
     ctx.fillStyle = '#ffd93b'; ctx.textAlign = 'left'; ctx.fillText(label, 201, SCENE_Y + 28.5);
   }
