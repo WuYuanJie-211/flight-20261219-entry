@@ -28,8 +28,8 @@ export function groundY(s, u) {
     if (u < coastU + 26) return base - 3; // shore shelf
     return y;
   }
-  if (s < 4500) { // ridge climb: mountains shoulder both sides, skyline kept below the sky band
-    const m = Math.pow(Math.max(0, au - 150), 1.12) * 0.42;
+  if (s < 4500) { // ridge climb: mountains shoulder both sides, ridge line capped so sky spans the frame
+    const m = Math.min(185, Math.pow(Math.max(0, au - 150), 1.12) * 0.42);
     return base + m + 26 * Math.sin(s * 0.004 + u * 0.008) * Math.min(1, au / 220);
   }
   if (s < 6500) { // canyon: flat floor, strata walls
@@ -313,8 +313,14 @@ function drawObjects(ctx, st, cam) {
     if (p.dz < 260 && (p.x < 36 || p.x > W - 36)) continue; // near objects hugging the edge read as artifacts
     if ((o.kind === 'tree' || o.kind === 'house' || o.kind === 'rock') && p.dz > 850) continue; // far micro-objects are pixel noise
     if ((o.kind === 'tree' || o.kind === 'house') && p.dz > 480 && gy - terrainH(o.s) > 120) continue; // nothing floats on high far slopes
+    if (o.kind === 'house' && Math.abs(groundY(o.s, o.u + 20) - groundY(o.s, o.u - 20)) > 24) continue; // no houses on steep slopes
     const k = p.k;
     const hPx = (o.h || 14) * k;
+    // contact shadow so buildings sit on the ground instead of floating
+    if (['house', 'tree', 'hangar', 'tower', 'barn', 'silo', 'watertower', 'containers', 'rock'].includes(o.kind)) {
+      ctx.fillStyle = 'rgba(25,55,35,0.28)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y + 1, Math.max(3, hPx * 0.62), Math.max(1.4, hPx * 0.13), 0, 0, 7); ctx.fill();
+    }
     ctx.save(); ctx.translate(p.x, p.y);
     switch (o.kind) {
       case 'tree': {
@@ -894,23 +900,13 @@ function drawHud(ctx, st, view, cam) {
     ctx.beginPath(); ctx.roundRect(192, SCENE_Y + 12, tw + 18, 24, 7); ctx.fill();
     ctx.fillStyle = '#ffd93b'; ctx.textAlign = 'left'; ctx.fillText(label, 201, SCENE_Y + 28.5);
   }
-  // event banner: floats in whichever gap is clear — under the next ring when
-  // that clears the plane, otherwise above the ring — so it covers neither
+  // event banner: top-centre toast, clear of the ring, the plane and the
+  // airspace between them
   const ev = st.events[st.events.length - 1];
   if (ev && st.t - ev.at < 2.4 && !st.finished) {
     ctx.font = '900 22px system-ui, sans-serif';
     const tw = ctx.measureText(ev.text).width;
-    const planeTop = SCENE_Y + SCENE_H - 74 - 56;
-    let by = planeTop - 46;
-    if (cam && st.nextRing < RINGS.length) {
-      const ring = RINGS[st.nextRing];
-      const rp = proj(cam, ring.s, ring.du, terrainH(ring.s) + 55 + ring.dv);
-      if (rp) {
-        const rPx = ring.r * rp.k;
-        const below = rp.y + rPx + 10;
-        by = below + 36 <= planeTop - 6 ? below : clamp(rp.y - rPx - 58, SCENE_Y + 34, planeTop - 46);
-      }
-    }
+    const by = SCENE_Y + 8;
     const bx = W / 2 - tw / 2 - 18;
     ctx.fillStyle = ev.kind === 'PERFECT' ? 'rgba(22,50,79,0.94)' : 'rgba(22,50,79,0.88)';
     ctx.beginPath(); ctx.roundRect(bx, by, tw + 36, 36, 10); ctx.fill();
