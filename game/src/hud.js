@@ -8,6 +8,8 @@ import { RINGS, AIRCRAFT, SHIFTS, countsLine, segmentAt, ROUTE_LENGTH } from './
 import { W, H, clamp, txt, txtShadow, fmtTime, panel, rr } from './palette.js';
 import { altitude, heading, windAt, rivalDelta } from './engine.js';
 import { RIVALS } from './data.js';
+import { makeCam } from './terrain.js';
+import { ringScreenPos } from './rings.js';
 
 const INK = '#eaf6ff';
 const DIM = 'rgba(220,238,255,0.75)';
@@ -101,22 +103,25 @@ export function drawMinimap(ctx, st) {
 }
 
 export function drawTitleBlock(ctx, st, beat) {
-  const big = beat === 'dawn';
-  const tx = 104, ty = big ? 134 : 116;
-  txtShadow(ctx, 'SKYLINE EXPRESS', tx, ty, big ? 52 : 34, '#ffffff', 'left', 900);
-  txtShadow(ctx, 'COURIER FLIGHT · 36 GATES TO THE SUMMIT', tx + 2, ty + (big ? 34 : 26), big ? 17 : 13, '#ffe9b0', 'left', 800);
+  // The SKYLINE EXPRESS lockup belongs to the dawn cover beat only; later
+  // beats keep just the counts pill so the ridge framing stays clean.
+  // Rival deltas live on the in-world rival tags, never duplicated here.
+  const tx = 104;
   const line = countsLine();
-  ctx.font = `800 ${big ? 17 : 14}px system-ui, Arial, sans-serif`;
-  const tw = ctx.measureText(line).width + 28;
-  panel(ctx, tx, ty + (big ? 50 : 40), tw, big ? 34 : 28, 9, 'rgba(8,20,40,0.72)', 'rgba(255,211,77,0.7)');
-  txt(ctx, line, tx + 14, ty + (big ? 67 : 54), big ? 17 : 14, '#ffd34d', 'left', 800);
-  // rival delta chips under the counts strip, clear of the hero ring
-  RIVALS.forEach((r, i) => {
-    const d = rivalDelta(st, i);
-    const cx = tx + i * 150, cy = ty + (big ? 96 : 78);
-    panel(ctx, cx, cy, 140, 30, 8, GLASS, r.color);
-    txt(ctx, `${r.name} ${d >= 0 ? '+' : ''}${d.toFixed(1)}s`, cx + 70, cy + 15, 14, '#ffffff', 'center', 800);
-  });
+  if (beat === 'dawn') {
+    txtShadow(ctx, 'SKYLINE EXPRESS', tx, 118, 52, '#ffffff', 'left', 900);
+    txtShadow(ctx, 'COURIER FLIGHT · 36 GATES TO THE SUMMIT', tx + 2, 170, 17, '#ffe9b0', 'left', 800);
+    ctx.font = '800 17px system-ui, Arial, sans-serif';
+    const tw = ctx.measureText(line).width + 28;
+    panel(ctx, tx, 188, tw, 34, 9, 'rgba(8,20,40,0.72)', 'rgba(255,211,77,0.7)');
+    txt(ctx, line, tx + 14, 205, 17, '#ffd34d', 'left', 800);
+  } else {
+    ctx.font = '800 15px system-ui, Arial, sans-serif';
+    const tw = ctx.measureText(line).width + 28;
+    panel(ctx, tx, 116, tw, 32, 9, 'rgba(8,20,40,0.72)', 'rgba(255,211,77,0.7)');
+    txt(ctx, line, tx + 14, 132, 15, '#ffd34d', 'left', 800);
+  }
+  void st;
 }
 
 export function drawMissionBanner(ctx, st) {
@@ -129,59 +134,112 @@ export function drawMissionBanner(ctx, st) {
   txt(ctx, label, 640, y + 16, 16, '#ffe9b0', 'center', 800);
 }
 
-export function drawEventToast(ctx, st, cx = 880) {
+export function drawEventToast(ctx, st) {
+  // One toast style and slot on every shot: a navy pill at top-right,
+  // white text (amber for a perfect), readable against any sky.
   const ev = st.events[st.events.length - 1];
   if (!ev || st.t - ev.at > 1.7) return;
-  const big = ev.kind === 'PERFECT';
-  txtShadow(ctx, ev.text, cx, 180, big ? 38 : 30, big ? '#ffe066' : '#bfe9ff', 'center', 900);
+  const perfect = ev.kind === 'PERFECT';
+  const size = perfect ? 28 : 26;
+  ctx.font = `900 ${size}px system-ui, Arial, sans-serif`;
+  const tw = ctx.measureText(ev.text).width + 44, th = 44;
+  const cx = 872, cy = 150;
+  panel(ctx, cx - tw / 2, cy - th / 2, tw, th, 11, 'rgba(7,17,34,0.93)',
+    perfect ? '#ffd34d' : 'rgba(127,216,255,0.8)');
+  txt(ctx, ev.text, cx, cy + 1, size, perfect ? '#ffe066' : '#ffffff', 'center', 900);
 }
 
 export function drawObjectiveChip(ctx, st) {
   if (st.nextRing >= RINGS.length) {
-    panel(ctx, 520, 640, 240, 34, 9, GLASS, '#51ff9e');
-    txt(ctx, 'FINAL APPROACH · LAND LOW', 640, 657, 15, '#b9ffd9', 'center', 800);
+    panel(ctx, 520, 648, 240, 38, 9, 'rgba(7,17,34,0.92)', '#51ff9e');
+    txt(ctx, 'FINAL APPROACH · LAND LOW', 640, 667, 16, '#b9ffd9', 'center', 800);
     return;
   }
+  // The ring pill hangs below the hero ring's lower rim on a short leader,
+  // offset right of the fuselage so it never sits under the tail, and
+  // always at least 14 px above the stat-bar top (y=704).
   const ring = RINGS[st.nextRing];
   const dist = Math.max(0, Math.round(ring.s - st.s));
   const arrow = ring.du - st.u > 12 ? '▶' : ring.du - st.u < -12 ? '◀' : '▲';
-  panel(ctx, 500, 640, 280, 34, 9, GLASS, 'rgba(255,211,77,0.65)');
-  txt(ctx, `${arrow} RING ${ring.n} · ${dist} m`, 640, 657, 17, '#ffd34d', 'center', 900);
+  const label = `${arrow} RING ${ring.n} · ${dist} m`;
+  ctx.font = '900 20px system-ui, Arial, sans-serif';
+  const tw = ctx.measureText(label).width + 40, th = 38;
+  const cam = makeCam(st);
+  const p = ringScreenPos(cam, ring);
+  const R = Math.max(7, ring.r * p.k);
+  const rimBottom = p.y + R * 1.03 + 4;
+  const py = Math.min(rimBottom + 16, 704 - 14 - th);
+  const px = clamp(p.x + R + 95 - tw / 2, 8, W - 8 - tw);
+  ctx.strokeStyle = 'rgba(255,211,77,0.85)'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(p.x + R * 0.7, p.y + R * 0.7);
+  ctx.lineTo(px + 26, py + 2);
+  ctx.stroke();
+  panel(ctx, px, py, tw, th, 10, 'rgba(7,17,34,0.92)', 'rgba(255,211,77,0.8)');
+  txt(ctx, label, px + tw / 2, py + th / 2 + 1, 20, '#ffd34d', 'center', 900);
+}
+
+function drawMiniAttitude(ctx, x, y, r, st) {
+  ctx.save();
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.clip();
+  ctx.translate(x, y); ctx.rotate(-st.roll * 0.55);
+  const off = clamp(st.pitch * 40, -r * 0.6, r * 0.6);
+  ctx.fillStyle = '#3a86d4'; ctx.fillRect(-r, -r + off, r * 2, r);
+  ctx.fillStyle = '#8a5a3b'; ctx.fillRect(-r, off, r * 2, r);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(-r, off - 1.2, r * 2, 2.4);
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(160,210,255,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke();
+  ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.moveTo(x - r * 0.55, y); ctx.lineTo(x - r * 0.18, y);
+  ctx.moveTo(x + r * 0.18, y); ctx.lineTo(x + r * 0.55, y); ctx.stroke();
+  txt(ctx, 'ATT', x, y + r + 9, 10, DIM, 'center', 800);
 }
 
 export function drawBottomStrip(ctx, st) {
+  // Solid navy stat bar on every chase shot: ALT / SPD / HDG / SCORE
+  // numerals at 42 px, a live mini attitude dial, fuel, and the right-edge
+  // TIME / WIND / MULT / SHIFT chips, each in its own pill.
   const y = H - 96;
-  ctx.fillStyle = 'rgba(6,16,34,0.78)';
+  ctx.fillStyle = '#071222';
   ctx.fillRect(0, y, W, 96);
   ctx.fillStyle = 'rgba(160,210,255,0.55)';
   ctx.fillRect(0, y, W, 2);
   const cells = [
-    ['ALT', `${Math.round(altitude(st))}`, 'm', '#ffd34d'],
-    ['SPD', `${Math.round(st.speed * 3.6)}`, 'km/h', '#7fd8ff'],
-    ['HDG', `${String(heading(st)).padStart(3, '0')}°`, '', '#b9ffd9'],
-    ['SCORE', `${st.score}`, '', '#ffffff'],
+    ['ALT', `${Math.round(altitude(st))}`, 'm', '#ffd34d', 30],
+    ['SPD', `${Math.round(st.speed * 3.6)}`, 'km/h', '#7fd8ff', 205],
+    ['HDG', `${String(heading(st)).padStart(3, '0')}°`, '', '#b9ffd9', 380],
+    ['SCORE', `${st.score}`, '', '#ffffff', 555],
   ];
-  cells.forEach((c, i) => {
-    const x = 36 + i * 196;
+  cells.forEach((c) => {
+    const x = c[4];
     txt(ctx, c[0], x, y + 22, 14, DIM, 'left', 800);
     txt(ctx, c[1], x, y + 58, 42, c[3], 'left', 900);
     if (c[2]) txt(ctx, c[2], x + ctx.measureText(c[1]).width + 8, y + 66, 14, DIM, 'left', 700);
   });
-  // fuel bar, rings, time, multiplier, wind on the right half
-  const fx = 830;
+  drawMiniAttitude(ctx, 732, y + 46, 25, st);
+  // fuel bar and ring count
+  const fx = 775;
   txt(ctx, 'FUEL', fx, y + 22, 14, DIM, 'left', 800);
   const tank = AIRCRAFT[st.aircraftIdx].tank;
   const frac = clamp(st.fuel / tank, 0, 1);
-  panel(ctx, fx, y + 34, 180, 16, 6, 'rgba(255,255,255,0.14)', EDGE);
+  panel(ctx, fx, y + 32, 150, 16, 6, 'rgba(255,255,255,0.14)', EDGE);
   ctx.fillStyle = frac < 0.22 ? '#ff5a5a' : '#51ff9e';
-  if (frac > 0.01) { rr(ctx, fx + 2, y + 36, (176) * frac, 12, 5); ctx.fill(); }
-  txt(ctx, `${Math.round(st.fuel)}`, fx + 190, y + 42, 20, '#ffffff', 'left', 900);
+  if (frac > 0.01) { rr(ctx, fx + 2, y + 34, 146 * frac, 12, 5); ctx.fill(); }
+  txt(ctx, `${Math.round(st.fuel)}`, fx + 158, y + 40, 20, '#ffffff', 'left', 900);
   txt(ctx, `RINGS ${st.ringsHit}/${RINGS.length}`, fx, y + 72, 19, '#ffd34d', 'left', 900);
-  txt(ctx, `TIME ${fmtTime(st.t)}`, fx + 150, y + 72, 19, INK, 'left', 900);
-  txt(ctx, `×${st.mult.toFixed(2).replace(/0$/, '')}`, fx + 300, y + 72, 19, '#ffe066', 'left', 900);
+  // right-edge chips, each its own pill with 10 px gutters
   const w = windAt(st);
-  txt(ctx, `WIND ${w >= 0 ? '+' : ''}${Math.round(w * 1.94)} KT`, fx + 300, y + 30, 15, Math.abs(w) > 12 ? '#ffb37a' : DIM, 'left', 800);
-  txt(ctx, SHIFTS[st.shiftIdx].name, fx + 300, y + 52, 11, DIM, 'left', 700);
+  const chips = [
+    [`TIME ${fmtTime(st.t)}`, INK, 985, y + 10, 132],
+    [`WIND ${w >= 0 ? '+' : ''}${Math.round(w * 1.94)} KT`, Math.abs(w) > 12 ? '#ffb37a' : INK, 1127, y + 10, 138],
+    [`MULT ×${st.mult.toFixed(2).replace(/0$/, '')}`, '#ffe066', 985, y + 54, 132],
+    [`SHIFT ${String(st.shiftIdx + 1).padStart(2, '0')}`, INK, 1127, y + 54, 138],
+  ];
+  chips.forEach((c) => {
+    panel(ctx, c[2], c[3], c[4], 34, 9, 'rgba(16,32,56,0.95)', EDGE);
+    txt(ctx, c[0], c[2] + c[4] / 2, c[3] + 17, 15, c[1], 'center', 800);
+  });
 }
 
 export function drawFlightHUD(ctx, view, beat) {

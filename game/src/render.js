@@ -1,12 +1,13 @@
-// SKYLINE EXPRESS — scene composition (v4).
+// SKYLINE EXPRESS — scene composition (v4 fixed).
 // render() layers the modules in painter order: sky and weather, terrain,
 // towns and landmarks, gates and pods, rival aircraft, the hero plane (or
 // the cockpit interior), then the HUD for the current screen. The hero
-// plane spans 768 px — 60% of the 1280 frame — with clear side margins.
+// plane spans 690 px — 54% of the 1280 frame — seated low enough that the
+// hero ring's circle and aperture stay fully clear above its nose.
 
 import { AIRCRAFT, RIVALS } from './data.js';
 import { beatName } from './palette.js';
-import { windAt, rivalS, rivalLanePos } from './engine.js';
+import { windAt, rivalS, rivalLanePos, rivalDelta } from './engine.js';
 import {
   makeCam, planeScreenPos, drawSky, drawGround, drawAirfields,
   drawTowns, drawTrees, drawLandmarks,
@@ -18,7 +19,7 @@ import { drawFlightHUD, drawTitleScreen, drawPause } from './hud.js';
 import { drawCockpit } from './cockpit.js';
 import { drawDebrief } from './settlement.js';
 
-const HERO_SPAN = 768; // 60% of frame width
+const HERO_SPAN = 690; // 54% of frame width, clear of the hero ring
 
 function drawWorld(ctx, view, cockpitView) {
   const st = view.st;
@@ -42,7 +43,7 @@ function drawWorld(ctx, view, cockpitView) {
   const rivals = RIVALS.map((r, i) => ({ r, i, rs: rivalS(r, st.t) }))
     .sort((a, b) => b.rs - a.rs);
   for (const { r, i, rs } of rivals) {
-    drawRivalPlane(ctx, cam, r, rs, rivalLanePos(r, i, rs), animT);
+    drawRivalPlane(ctx, cam, r, rs, rivalLanePos(r, i, rs), animT, rivalDelta(st, i));
   }
   drawRings(ctx, st, cam, animT);
 

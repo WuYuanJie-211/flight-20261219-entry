@@ -129,9 +129,9 @@ export const SHIFTS = [
 // hands: Mira jumps off the strip, Petra owns the ridge, Jun threads the
 // storm coast fastest, and all three slow hard for the summit stop.
 export const RIVALS = [
-  { name: 'MIRA', color: '#ef476f', accent: '#ffffff', canopy: '#ffe3ec', plane: 'KESTREL GT', seg: [94, 88, 90, 74], wobble: 0.02, lane: -150, cruise: 92 },
+  { name: 'MIRA', color: '#ef476f', accent: '#ffffff', canopy: '#ffe3ec', plane: 'KESTREL GT', seg: [94, 88, 90, 74], wobble: 0.02, lane: -132, cruise: 92 },
   { name: 'JUN', color: '#06d6a0', accent: '#1d3557', canopy: '#eafff6', plane: 'VIPER SCOUT', seg: [92, 96, 102, 72], wobble: 0.03, lane: -185, cruise: 16 },
-  { name: 'PETRA', color: '#e879f9', accent: '#3a0ca3', canopy: '#ffe9ff', plane: 'FALCON-9X', seg: [100, 101, 96, 74], wobble: 0.025, lane: 165, cruise: 44 },
+  { name: 'PETRA', color: '#e879f9', accent: '#3a0ca3', canopy: '#ffe9ff', plane: 'FALCON-9X', seg: [100, 101, 96, 74], wobble: 0.025, lane: 185, cruise: 44 },
 ];
 
 // 24-courier campaign ladder: the player plus 23 named rivals. Rival scores

@@ -49,11 +49,12 @@ export function drawChasePlane(ctx, x, y, span, bank, colors, animT, opts = {}) 
 
   const wingY = s * 0.02, fusW = s * 0.115, fusH = s * 0.30;
 
-  // tail fin behind the fuselage top
+  // tail fin behind the fuselage top, kept low so the whole airframe
+  // stays below the hero ring's lower rim on the cover framing
   ctx.fillStyle = shade(accent.startsWith('#') ? accent : '#20509e', 0.92);
   ctx.beginPath();
   ctx.moveTo(-fusW * 0.28, -fusH * 0.30);
-  ctx.lineTo(0, -fusH * 0.78);
+  ctx.lineTo(0, -fusH * 0.54);
   ctx.lineTo(fusW * 0.28, -fusH * 0.30);
   ctx.closePath(); ctx.fill();
 
@@ -130,29 +131,33 @@ export function drawChasePlane(ctx, x, y, span, bank, colors, animT, opts = {}) 
   ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = Math.max(1.4, s * 0.006);
   ctx.beginPath(); ctx.moveTo(0, -fusH * 0.44); ctx.lineTo(0, fusH * 0.3); ctx.stroke();
 
-  // prop disc at the nose: blurred ellipse + two blade arcs
-  const propY = -fusH * 0.56;
+  // prop disc at the nose: blurred ellipse + two blade arcs, flattened and
+  // seated on the nose so the disc's top edge stays at least 12 px below
+  // the hero ring's lower rim on the cover framing
+  const propY = -fusH * 0.515;
   ctx.fillStyle = 'rgba(240,246,255,0.20)';
-  ctx.beginPath(); ctx.ellipse(0, propY, s * 0.115, s * 0.02, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, propY, s * 0.115, s * 0.010, 0, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(30,40,60,0.55)'; ctx.lineWidth = Math.max(1.4, s * 0.007);
   const pa = animT * 26;
   for (let b = 0; b < 2; b++) {
     const ang = pa + b * Math.PI;
     ctx.beginPath();
-    ctx.moveTo(Math.cos(ang) * -s * 0.11, propY + Math.sin(ang) * s * 0.016);
-    ctx.lineTo(Math.cos(ang) * s * 0.11, propY - Math.sin(ang) * s * 0.016);
+    ctx.moveTo(Math.cos(ang) * -s * 0.11, propY + Math.sin(ang) * s * 0.008);
+    ctx.lineTo(Math.cos(ang) * s * 0.11, propY - Math.sin(ang) * s * 0.008);
     ctx.stroke();
   }
   ctx.fillStyle = shade(body, 0.5);
-  ctx.beginPath(); ctx.ellipse(0, propY, fusW * 0.3, s * 0.014, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(0, propY, fusW * 0.3, s * 0.010, 0, 0, 7); ctx.fill();
 
   ctx.restore();
   if (opts.contrails) drawContrails(ctx, x, y, span, bank, animT);
 }
 
 // Rival ghosts: true engine positions on their offset lanes, drawn with the
-// same chase renderer at distance scale, name tag clear of the airframe.
-export function drawRivalPlane(ctx, cam, rival, rs, pos, animT) {
+// same chase renderer at distance scale. The one in-world tag per rival
+// carries its live engine delta on a navy pill at 22 px, parked off the
+// outer wingtip and clamped clear of the side tapes and frame edges.
+export function drawRivalPlane(ctx, cam, rival, rs, pos, animT, delta) {
   const p = proj(cam, rs, pos.du, pos.v);
   if (p.dz < 12 || p.dz > 1500) return false;
   const span = clamp(560 * p.k * 0.32, 26, 262);
@@ -160,16 +165,20 @@ export function drawRivalPlane(ctx, cam, rival, rs, pos, animT) {
   drawChasePlane(ctx, p.x, p.y, span, bank,
     { body: rival.color, accent: rival.accent, canopy: rival.canopy }, animT, { contrails: span > 90 });
   if (span > 54) {
-    // name tag rides the outer wingtip, clear of the HUD chips and the gate
+    const label = `${rival.name} ${delta >= 0 ? '+' : ''}${delta.toFixed(1)}s`;
+    ctx.font = '800 22px system-ui, Arial, sans-serif';
+    const tw = ctx.measureText(label).width + 30, th = 36;
     const side = p.x < 640 ? -1 : 1;
-    const txp = p.x + side * span * 0.34, typ = p.y - span * 0.06;
-    ctx.fillStyle = 'rgba(8,16,34,0.78)';
-    const label = rival.name;
-    ctx.font = `800 ${Math.max(10, span * 0.075)}px system-ui, Arial, sans-serif`;
-    const tw = ctx.measureText(label).width + 14, th = Math.max(15, span * 0.1);
-    ctx.fillRect(txp - tw / 2, typ - th / 2, tw, th);
+    let txp = p.x + side * (span * 0.34 + tw * 0.30);
+    const typ = p.y - span * 0.16;
+    txp = clamp(txp, 102 + tw / 2, 1280 - 102 - tw / 2);
+    const cy = clamp(typ, 120, 664);
+    ctx.beginPath();
+    ctx.roundRect(txp - tw / 2, cy - th / 2, tw, th, 9);
+    ctx.fillStyle = 'rgba(7,17,34,0.92)'; ctx.fill();
+    ctx.strokeStyle = rival.color; ctx.lineWidth = 2; ctx.stroke();
     ctx.fillStyle = '#ffffff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(label, txp, typ);
+    ctx.fillText(label, txp, cy + 1);
   }
   return true;
 }

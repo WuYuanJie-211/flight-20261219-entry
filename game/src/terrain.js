@@ -27,12 +27,14 @@ export function proj(cam, s, lat, h) {
   };
 }
 export function planeScreenPos(cam, st) {
-  // The chase plane sits low-centre; lateral offset from the aim line and
-  // height above cruise move it a little, bank comes from engine roll.
+  // The chase plane sits low-centre, 54 px lower than the first v4 cut so
+  // its nose, prop disc and tail fin all stay below the hero ring's lower
+  // rim; lateral offset from the aim line and height above cruise move it
+  // a little, bank comes from engine roll.
   const k = pxPerM(0);
   return {
     x: 640 + (st.u - cam.aimU) * k * 0.4,
-    y: 512 - clamp((st.v - CRUISE) * 0.9, -46, 54),
+    y: 566 - clamp((st.v - CRUISE) * 0.9, -46, 54),
     k,
   };
 }
@@ -140,10 +142,10 @@ export function drawGround(ctx, st, cam, beat) {
 }
 
 // ---------- airfields ----------
-function drawRunway(ctx, cam, s0, s1, beat, label) {
+function drawRunway(ctx, cam, s0, s1, beat, label, halfW = 22) {
   s0 = Math.max(s0, cam.s + 4); // never project the strip behind the camera
-  const p0a = proj(cam, s0, -22, 0), p0b = proj(cam, s0, 22, 0);
-  const p1a = proj(cam, s1, -22, 0), p1b = proj(cam, s1, 22, 0);
+  const p0a = proj(cam, s0, -halfW, 0), p0b = proj(cam, s0, halfW, 0);
+  const p1a = proj(cam, s1, -halfW, 0), p1b = proj(cam, s1, halfW, 0);
   ctx.fillStyle = beat === 'night' ? '#232f42' : '#4a5568';
   ctx.beginPath();
   ctx.moveTo(p0a.x, p0a.y); ctx.lineTo(p0b.x, p0b.y); ctx.lineTo(p1b.x, p1b.y); ctx.lineTo(p1a.x, p1a.y);
@@ -154,6 +156,17 @@ function drawRunway(ctx, cam, s0, s1, beat, label) {
   const c0 = proj(cam, s0, 0, 0), c1 = proj(cam, s1, 0, 0);
   ctx.moveTo(c0.x, c0.y); ctx.lineTo(c1.x, c1.y); ctx.stroke();
   ctx.setLineDash([]);
+  // seven white threshold bars across the near end of the strip
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  const inner = halfW - 3, slot = (inner * 2) / 7;
+  for (let i = 0; i < 7; i++) {
+    const la = -inner + i * slot + slot * 0.19, lb = la + slot * 0.62;
+    const a = proj(cam, s0 + 8, la, 0), b = proj(cam, s0 + 8, lb, 0);
+    const c = proj(cam, s0 + 52, lb, 0), d = proj(cam, s0 + 52, la, 0);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(c.x, c.y); ctx.lineTo(d.x, d.y);
+    ctx.closePath(); ctx.fill();
+  }
   if (beat === 'night' || beat === 'dusk') {
     for (let s = s0; s <= s1; s += 60) {
       for (const side of [-24, 24]) {
@@ -181,6 +194,9 @@ function drawRunway(ctx, cam, s0, s1, beat, label) {
 }
 export function drawAirfields(ctx, st, cam, beat) {
   if (cam.s < 900) drawRunway(ctx, cam, -40, 520, beat, 'COAST STRIP');
+  // the coast strip's far runway runs under the harbour gates: a converging
+  // strip with threshold bars visible below the hero ring on the cover beat
+  if (cam.s >= 900 && cam.s < 2100) drawRunway(ctx, cam, 1520, 2250, beat, null, 17);
   if (cam.s > 6800) drawRunway(ctx, cam, 7900, 8450, beat, 'SUMMIT PLATFORM');
 }
 

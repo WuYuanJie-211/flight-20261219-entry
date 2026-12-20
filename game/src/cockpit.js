@@ -26,8 +26,8 @@ function gauge(ctx, x, y, r, label, frac, bigText, color) {
   ctx.strokeStyle = color; ctx.lineWidth = 3.4;
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78); ctx.stroke();
   ctx.fillStyle = '#eaf6ff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, 7); ctx.fill();
-  txt(ctx, label, x, y + r * 0.52, 12, 'rgba(220,238,255,0.8)', 'center', 800);
-  txt(ctx, bigText, x, y + r + 16, 17, '#ffffff', 'center', 900);
+  txt(ctx, label, x, y + r * 0.55, 16, 'rgba(220,238,255,0.85)', 'center', 800);
+  txt(ctx, bigText, x, y + r + 22, 36, '#ffffff', 'center', 900);
 }
 
 function attitudeBall(ctx, x, y, r, st) {
@@ -44,7 +44,7 @@ function attitudeBall(ctx, x, y, r, st) {
   ctx.strokeStyle = '#ffd34d'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(x - r * 0.55, y); ctx.lineTo(x - r * 0.18, y);
   ctx.moveTo(x + r * 0.18, y); ctx.lineTo(x + r * 0.55, y); ctx.stroke();
-  txt(ctx, 'ATTITUDE', x, y + r + 16, 13, '#ffffff', 'center', 900);
+  txt(ctx, 'ATTITUDE', x, y + r + 22, 16, '#ffffff', 'center', 900);
 }
 
 export function drawCockpit(ctx, view) {
@@ -68,6 +68,16 @@ export function drawCockpit(ctx, view) {
   ctx.fillStyle = 'rgba(160,210,255,0.35)';
   for (let x = 140; x < W - 120; x += 90) { ctx.beginPath(); ctx.arc(x, 26, 3.4, 0, 7); ctx.fill(); }
   txt(ctx, 'SKYLINE EXPRESS · COCKPIT', 1046, 26, 13, 'rgba(220,238,255,0.85)', 'center', 800);
+
+  // angled canopy struts: 17 px dark A-pillars running from the upper
+  // corners down to the instrument hood, clear of every gauge
+  ctx.lineCap = 'round';
+  for (const [x0, x1] of [[120, 302], [W - 120, W - 302]]) {
+    ctx.strokeStyle = '#0c1728'; ctx.lineWidth = 17;
+    ctx.beginPath(); ctx.moveTo(x0, 50); ctx.lineTo(x1, 556); ctx.stroke();
+    ctx.strokeStyle = 'rgba(160,210,255,0.4)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(x0 + (x1 > x0 ? 9 : -9), 56); ctx.lineTo(x1 + (x1 > x0 ? 9 : -9), 548); ctx.stroke();
+  }
 
   // gunsight diamond on the nose line
   ctx.strokeStyle = 'rgba(255,211,77,0.9)'; ctx.lineWidth = 2.4;
@@ -98,23 +108,25 @@ export function drawCockpit(ctx, view) {
   lamps.forEach((l, i) => {
     const x = 470 + i * 118, y = py + 34;
     panel(ctx, x - 48, y - 15, 96, 30, 8, l[1] ? 'rgba(60,40,10,0.9)' : 'rgba(20,32,52,0.9)', l[1] ? l[2] : 'rgba(160,210,255,0.3)');
-    txt(ctx, l[0], x, y, 14, l[1] ? l[2] : 'rgba(220,238,255,0.45)', 'center', 900);
+    txt(ctx, l[0], x, y, 15, l[1] ? l[2] : 'rgba(220,238,255,0.45)', 'center', 900);
   });
 
-  // six lit gauges
-  const gy = py + 128, r = 54;
+  // six lit gauges with 36 px numerals under each dial
+  const gy = py + 116, r = 50;
   attitudeBall(ctx, 150, gy, r, st);
   gauge(ctx, 330, gy, r, 'SPD KM/H', st.speed * 3.6 / 460, `${Math.round(st.speed * 3.6)}`, '#7fd8ff');
   gauge(ctx, 510, gy, r, 'ALT M', altitude(st) / 1600, `${Math.round(altitude(st))}`, '#ffd34d');
   gauge(ctx, 690, gy, r, 'HDG', heading(st) / 360, `${String(heading(st)).padStart(3, '0')}°`, '#b9ffd9');
   gauge(ctx, 870, gy, r, 'FUEL', st.fuel / 124, `${Math.round(st.fuel)}`, st.fuel < 24 ? '#ff5a5a' : '#51ff9e');
-  gauge(ctx, 1050, gy, r, 'VARIO', 0.5 + clamp(st.vv / 40, -0.5, 0.5), `${st.vv >= 0 ? '+' : ''}${st.vv.toFixed(0)}`, '#ffb37a');
+  const vario = Math.round(st.vv);
+  gauge(ctx, 1050, gy, r, 'VARIO', 0.5 + clamp(st.vv / 40, -0.5, 0.5), `${vario > 0 ? '+' : ''}${vario}`, '#ffb37a');
 
-  // digital strip under the gauges
-  txt(ctx, `SCORE ${st.score}`, 150, py + 224, 20, '#ffffff', 'center', 900);
-  txt(ctx, `RINGS ${st.ringsHit}/${RINGS.length}`, 380, py + 224, 20, '#ffd34d', 'center', 900);
-  txt(ctx, `TIME ${fmtTime(st.t)}`, 900, py + 224, 20, '#eaf6ff', 'center', 900);
-  txt(ctx, `GUST ${gustKt} KT`, 1110, py + 224, 20, gustKt > 14 ? '#ffb37a' : '#b9ffd9', 'center', 900);
+  // digital strip under the gauges: SCORE numeral at 36 px
+  txt(ctx, 'SCORE', 60, py + 230, 16, 'rgba(220,238,255,0.75)', 'left', 800);
+  txt(ctx, `${st.score}`, 142, py + 230, 36, '#ffffff', 'left', 900);
+  txt(ctx, `RINGS ${st.ringsHit}/${RINGS.length}`, 380, py + 230, 20, '#ffd34d', 'center', 900);
+  txt(ctx, `TIME ${fmtTime(st.t)}`, 900, py + 230, 20, '#eaf6ff', 'center', 900);
+  txt(ctx, `GUST ${gustKt} KT`, 1110, py + 230, 20, gustKt > 14 ? '#ffb37a' : '#b9ffd9', 'center', 900);
 
   // centre stick and throttle quadrant
   ctx.strokeStyle = '#050b16'; ctx.lineWidth = 17; ctx.lineCap = 'round';
@@ -131,9 +143,10 @@ export function drawCockpit(ctx, view) {
   drawCompassTape(ctx, st);
   drawMissionBanner(ctx, st);
   drawMinimap(ctx, st);
-  drawEventToast(ctx, st, 640);
-  // gust state chip, top-left of the glass below the mission banner
-  panel(ctx, 104, 104, 300, 36, 9, 'rgba(8,20,40,0.72)', gustKt > 14 ? '#ffb37a' : 'rgba(160,210,255,0.5)');
-  txt(ctx, `WIND ${wind >= 0 ? '+' : ''}${Math.round(wind * 1.94)} KT · GUST ${gustKt} KT`, 254, 122, 15,
+  drawEventToast(ctx, st);
+  // gust state chip, top-left of the glass below the mission banner,
+  // clear of the left canopy strut
+  panel(ctx, 160, 104, 300, 36, 9, 'rgba(8,20,40,0.72)', gustKt > 14 ? '#ffb37a' : 'rgba(160,210,255,0.5)');
+  txt(ctx, `WIND ${wind >= 0 ? '+' : ''}${Math.round(wind * 1.94)} KT · GUST ${gustKt} KT`, 310, 122, 15,
     gustKt > 14 ? '#ffb37a' : '#eaf6ff', 'center', 900);
 }
