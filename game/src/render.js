@@ -45,6 +45,10 @@ function drawWorld(ctx, view, cockpitView) {
   for (const { r, i, rs } of rivals) {
     drawRivalPlane(ctx, cam, r, rs, rivalLanePos(r, i, rs), animT, rivalDelta(st, i));
   }
+  // the hit spark burst belongs to the ring just passed (behind the
+  // hero gate), so it paints before the gates: the hero ring's torus
+  // and aperture stay 100% clear over the burst
+  drawSparkBurst(ctx, st, cam);
   drawRings(ctx, st, cam, animT);
 
   if (!cockpitView) {
@@ -53,12 +57,13 @@ function drawWorld(ctx, view, cockpitView) {
     const parked = view.screen === 'settle';
     const span = parked ? 540 : HERO_SPAN;
     const px = parked ? 380 : pos.x;
-    const py = parked ? 600 : pos.y;
+    // cover (dawn) plane seated 12 px lower: nose-to-rim clearance
+    // >= 24 px with the tail still >= 20 px above the stat bar
+    const py = parked ? 600 : pos.y + (beat === 'dawn' ? 12 : 0);
     drawPlaneShadow(ctx, cam, st, span, px);
     drawChasePlane(ctx, px, py, span, st.roll * 0.32,
       { body: plane.color, accent: plane.accent, canopy: plane.canopy },
       animT, { contrails: !parked && st.speed > 30 });
-    drawSparkBurst(ctx, st, cam);
   }
   if (beat === 'dusk') drawRain(ctx, st, windAt(st));
   return beat;

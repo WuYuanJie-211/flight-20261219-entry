@@ -150,11 +150,14 @@ function currentInput() {
 // ?shot=cover|ridge|storm|settle&seed=N : one autopilot flight (Shift 07
 // Squall Post, PELICAN HAULER) frozen at four consecutive moments of the
 // real simulation — dawn coast, snow ridge, storm cockpit, night debrief.
-// Each flight shot stops just short of its next gate so the hero ring sits
-// on the nose line at screenshot distance.
+// The cover freezes the first step past ring 5 (t=17.47 s): the autopilot
+// banks toward ring 6 with engine roll 0.500, which the chase renderer
+// turns into a 9.2-degree bank about the plane centre — engine state,
+// never a staged rotation. Ridge/storm stop just short of their next
+// gate so the hero ring sits on the nose line at screenshot distance.
 const SHOT_SHIFT = 6, SHOT_PLANE = 2;
 const SHOT_TARGETS = {
-  cover: RINGS[5].s - 95,
+  cover: RINGS[4].s,
   ridge: RINGS[15].s - 130,
   storm: RINGS[25].s - 115,
   settle: Infinity,

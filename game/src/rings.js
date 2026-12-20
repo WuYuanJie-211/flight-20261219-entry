@@ -13,7 +13,12 @@ export function ringScreenPos(cam, ring) {
 
 export function drawRingGate(ctx, cam, ring, state, isNext, animT) {
   const p = ringScreenPos(cam, ring);
-  if (p.dz < -10 || p.dz > 1700) return;
+  // a gate at/behind the camera plane (dz < 12) is passed, not drawn —
+  // projecting it would paint a giant torus over the hero gate. Pending
+  // gates beyond the next-but-one (dz > 460) stay off-frame so the hero
+  // aperture reads clean with a single depth ring inside it.
+  if (p.dz < 12 || p.dz > 1700) return;
+  if (!isNext && state === 0 && p.dz > 460) return;
   const R = Math.max(7, ring.r * p.k);
   if (p.x < -R - 60 || p.x > 1280 + R + 60) return;
 
@@ -91,7 +96,11 @@ export function drawSparkBurst(ctx, st, cam) {
   const idx = Math.min(st.ringsHit - 1, RINGS.length - 1);
   if (idx < 0) return;
   const p = ringScreenPos(cam, RINGS[Math.max(0, st.nextRing - 1)]);
-  const R = Math.max(10, RINGS[Math.max(0, st.nextRing - 1)].r * p.k);
+  // cap the burst radius (the just-passed ring projects huge at dz~0)
+  // and fade it with age so it reads as a celebration halo, not clutter
+  const R = Math.min(120, Math.max(10, RINGS[Math.max(0, st.nextRing - 1)].r * p.k));
+  ctx.save();
+  ctx.globalAlpha = 0.85 * (1 - age / 0.9);
   ctx.strokeStyle = ev.kind === 'PERFECT' ? '#ffe066' : '#7fd8ff';
   ctx.lineWidth = 2.4;
   for (let i = 0; i < 10; i++) {
@@ -102,4 +111,5 @@ export function drawSparkBurst(ctx, st, cam) {
     ctx.lineTo(p.x + Math.cos(a) * r1, p.y + Math.sin(a) * r1);
     ctx.stroke();
   }
+  ctx.restore();
 }

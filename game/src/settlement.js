@@ -1,9 +1,9 @@
-// SKYLINE EXPRESS — night debrief (v4 fixed).
+// SKYLINE EXPRESS — night debrief (v4 final).
 // The lit summit approach fills the frame; the debrief panel (486 px, 38%
 // of width) sits over the right of the scene: big score with the grade
-// badge, three stat tiles, a five-row breakdown at 20 px, and the campaign
-// ladder's top 12 at 17 px with the player row lit gold. Every number is
-// engine state — score 12122 = 10480 + 395 + 202 + 145 + 900 on the
+// badge, three stat tiles, a five-row breakdown at 24 px, and the campaign
+// ladder's top 10 at 19 px with the player row (#4) lit gold. Every number
+// is engine state — score 12122 = 10480 + 395 + 202 + 145 + 900 on the
 // staged flight.
 
 import { RINGS, SHIFTS, buildLadder, countsLine } from './data.js';
@@ -54,7 +54,7 @@ export function drawDebrief(ctx, view) {
     txt(ctx, t[1], tx + 69, y + 218, i === 2 ? 44 : 36, t[2], 'center', 900);
   });
 
-  // breakdown rows — all engine numbers, 20 px
+  // breakdown rows — all engine numbers at 24 px (values 26 px)
   const b = st.breakdown || { landing: st.landing, timeBonus: 0, fuelBonus: 0, cargoBonus: 0, ringScore: st.score };
   const rows = [
     ['RINGS', `${st.ringsHit}/${RINGS.length} · ${st.perfect} PERFECT`, `${b.ringScore}`],
@@ -64,29 +64,29 @@ export function drawDebrief(ctx, view) {
     ['CARGO', `${st.cargo} PARCELS`, `+${b.cargoBonus}`],
   ];
   rows.forEach((r, i) => {
-    const ry = y + 272 + i * 28;
-    txt(ctx, r[0], x + 28, ry, 20, 'rgba(220,238,255,0.85)', 'left', 800);
-    txt(ctx, r[1], x + 176, ry, 20, '#ffffff', 'left', 800);
-    txt(ctx, r[2], x + w - 28, ry, 22, '#ffd34d', 'right', 900);
+    const ry = y + 280 + i * 36;
+    txt(ctx, r[0], x + 28, ry, 24, 'rgba(220,238,255,0.85)', 'left', 800);
+    txt(ctx, r[1], x + 152, ry, 24, '#ffffff', 'left', 700);
+    txt(ctx, r[2], x + w - 28, ry, 26, '#ffd34d', 'right', 900);
   });
 
-  // campaign ladder: top 12 of 24 at 17 px, player row lit gold; a player
-  // outside the top 12 takes the last slot with their true rank shown
-  const ly = y + 420;
-  txt(ctx, 'CAMPAIGN LADDER · 24 COURIERS — TOP 12', x + 28, ly, 18, '#ffe9b0', 'left', 900);
+  // campaign ladder: top 10 of 24 at 19 px, player row lit gold; a player
+  // outside the top 10 takes the last slot with their true rank shown
+  const ly = y + 452;
+  txt(ctx, 'CAMPAIGN LADDER · 24 COURIERS — TOP 10', x + 28, ly, 19, '#ffe9b0', 'left', 900);
   const ladder = buildLadder(st.score, st.shiftIdx);
   const playerIdx = ladder.findIndex((r) => r.player);
-  const top = ladder.slice(0, 12).map((r, i) => ({ ...r, rank: i + 1 }));
-  if (playerIdx >= 12) top[11] = { ...ladder[playerIdx], rank: playerIdx + 1 };
+  const top = ladder.slice(0, 10).map((r, i) => ({ ...r, rank: i + 1 }));
+  if (playerIdx >= 10) top[9] = { ...ladder[playerIdx], rank: playerIdx + 1 };
   top.forEach((row, i) => {
-    const ry = ly + 28 + i * 22;
+    const ry = ly + 28 + i * 24;
     if (row.player) {
-      rr(ctx, x + 16, ry - 10, w - 32, 21, 5);
+      rr(ctx, x + 16, ry - 11, w - 32, 23, 5);
       ctx.fillStyle = 'rgba(255,211,77,0.28)'; ctx.fill();
     }
-    txt(ctx, `${row.rank}`, x + 46, ry, 17, row.player ? '#ffd34d' : 'rgba(220,238,255,0.65)', 'right', 800);
-    txt(ctx, row.name, x + 60, ry, 17, row.player ? '#ffffff' : 'rgba(234,246,255,0.88)', 'left', row.player ? 900 : 700);
-    txt(ctx, String(row.score), x + w - 28, ry, 17, row.player ? '#ffd34d' : 'rgba(234,246,255,0.88)', 'right', 800);
+    txt(ctx, `${row.rank}`, x + 46, ry, 19, row.player ? '#ffd34d' : 'rgba(220,238,255,0.65)', 'right', 800);
+    txt(ctx, row.name, x + 60, ry, 19, row.player ? '#ffffff' : 'rgba(234,246,255,0.88)', 'left', row.player ? 900 : 700);
+    txt(ctx, String(row.score), x + w - 28, ry, 19, row.player ? '#ffd34d' : 'rgba(234,246,255,0.88)', 'right', 800);
   });
 
   txt(ctx, 'ENTER NEXT SHIFT · R REFLY · ESC TITLE', x + w / 2, y + h - 24, 13, 'rgba(220,238,255,0.7)', 'center', 800);

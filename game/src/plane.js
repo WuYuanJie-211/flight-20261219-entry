@@ -47,7 +47,9 @@ export function drawChasePlane(ctx, x, y, span, bank, colors, animT, opts = {}) 
   ctx.translate(x, y);
   ctx.rotate(bank);
 
-  const wingY = s * 0.02, fusW = s * 0.115, fusH = s * 0.30;
+  // fuselage height 0.285 x span: the slightly shorter body keeps the
+  // banked cover plane's tail >= 20 px above the stat bar (y=704)
+  const wingY = s * 0.02, fusW = s * 0.115, fusH = s * 0.285;
 
   // tail fin behind the fuselage top, kept low so the whole airframe
   // stays below the hero ring's lower rim on the cover framing
@@ -97,18 +99,33 @@ export function drawChasePlane(ctx, x, y, span, bank, colors, animT, opts = {}) 
     ctx.beginPath(); ctx.arc(tipX - side * s * 0.006, tipY + s * 0.004, Math.max(1.6, s * 0.008), 0, 7); ctx.fill();
   }
 
-  // fuselage: thick shaded body, nose up-frame
+  // fuselage: thick shaded body, nose up-frame. Side gradient gives the
+  // roundness; a clipped vertical gradient darkens the lower fuselage
+  // and lifts the spine so the airframe reads 3D, never flat.
   const fg = ctx.createLinearGradient(-fusW, 0, fusW, 0);
   fg.addColorStop(0, shade(body, 0.68)); fg.addColorStop(0.32, shade(body, 1.08));
   fg.addColorStop(0.55, body); fg.addColorStop(1, shade(body, 0.62));
+  const fusPath = () => {
+    ctx.beginPath();
+    ctx.moveTo(0, -fusH * 0.52);
+    ctx.bezierCurveTo(fusW * 0.72, -fusH * 0.44, fusW * 0.86, -fusH * 0.1, fusW * 0.8, fusH * 0.2);
+    ctx.bezierCurveTo(fusW * 0.72, fusH * 0.42, fusW * 0.3, fusH * 0.52, 0, fusH * 0.52);
+    ctx.bezierCurveTo(-fusW * 0.3, fusH * 0.52, -fusW * 0.72, fusH * 0.42, -fusW * 0.8, fusH * 0.2);
+    ctx.bezierCurveTo(-fusW * 0.86, -fusH * 0.1, -fusW * 0.72, -fusH * 0.44, 0, -fusH * 0.52);
+    ctx.closePath();
+  };
   ctx.fillStyle = fg;
-  ctx.beginPath();
-  ctx.moveTo(0, -fusH * 0.52);
-  ctx.bezierCurveTo(fusW * 0.72, -fusH * 0.44, fusW * 0.86, -fusH * 0.1, fusW * 0.8, fusH * 0.2);
-  ctx.bezierCurveTo(fusW * 0.72, fusH * 0.42, fusW * 0.3, fusH * 0.52, 0, fusH * 0.52);
-  ctx.bezierCurveTo(-fusW * 0.3, fusH * 0.52, -fusW * 0.72, fusH * 0.42, -fusW * 0.8, fusH * 0.2);
-  ctx.bezierCurveTo(-fusW * 0.86, -fusH * 0.1, -fusW * 0.72, -fusH * 0.44, 0, -fusH * 0.52);
-  ctx.closePath(); ctx.fill();
+  fusPath(); ctx.fill();
+  ctx.save();
+  fusPath(); ctx.clip();
+  const vg = ctx.createLinearGradient(0, -fusH * 0.52, 0, fusH * 0.52);
+  vg.addColorStop(0, 'rgba(255,255,255,0.22)');
+  vg.addColorStop(0.38, 'rgba(255,255,255,0)');
+  vg.addColorStop(0.72, 'rgba(6,16,34,0.12)');
+  vg.addColorStop(1, 'rgba(6,16,34,0.45)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(-fusW, -fusH * 0.52, fusW * 2, fusH * 1.04);
+  ctx.restore();
   // belly stripe, tapered toward the tail
   ctx.fillStyle = accent;
   ctx.beginPath();
@@ -123,6 +140,21 @@ export function drawChasePlane(ctx, x, y, span, bank, colors, animT, opts = {}) 
   ctx.beginPath();
   ctx.ellipse(0, -fusH * 0.18, fusW * 0.44, fusH * 0.185, 0, 0, 7);
   ctx.fill();
+  // canopy highlight gradient: bright upper-left glass falling to a
+  // shaded lower rim, clipped to the canopy ellipse
+  ctx.save();
+  ctx.beginPath();
+  ctx.ellipse(0, -fusH * 0.18, fusW * 0.44, fusH * 0.185, 0, 0, 7);
+  ctx.clip();
+  const hg = ctx.createLinearGradient(-fusW * 0.44, -fusH * 0.37, fusW * 0.24, -fusH * 0.04);
+  hg.addColorStop(0, 'rgba(255,255,255,0.65)');
+  hg.addColorStop(0.45, 'rgba(255,255,255,0.10)');
+  hg.addColorStop(1, 'rgba(6,16,34,0.30)');
+  ctx.fillStyle = hg;
+  ctx.fillRect(-fusW * 0.44, -fusH * 0.37, fusW * 0.88, fusH * 0.37);
+  ctx.restore();
+  ctx.beginPath();
+  ctx.ellipse(0, -fusH * 0.18, fusW * 0.44, fusH * 0.185, 0, 0, 7);
   ctx.strokeStyle = shade(body, 0.5); ctx.lineWidth = Math.max(1.2, s * 0.005);
   ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.8)';
@@ -172,7 +204,9 @@ export function drawRivalPlane(ctx, cam, rival, rs, pos, animT, delta) {
     let txp = p.x + side * (span * 0.34 + tw * 0.30);
     const typ = p.y - span * 0.16;
     txp = clamp(txp, 102 + tw / 2, 1280 - 102 - tw / 2);
-    const cy = clamp(typ, 120, 664);
+    // left-side tags stay below the cover title lockup (facts pill
+    // bottom y=264, tag half-height 18 -> centre >= 288 keeps a 6 px gap)
+    const cy = clamp(typ, side < 0 ? 288 : 120, 664);
     ctx.beginPath();
     ctx.roundRect(txp - tw / 2, cy - th / 2, tw, th, 9);
     ctx.fillStyle = 'rgba(7,17,34,0.92)'; ctx.fill();

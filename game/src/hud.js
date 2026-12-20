@@ -4,7 +4,7 @@
 // translucent bottom strip (96 px, 12% of height) with big ALT / SPD / HDG /
 // SCORE digits. Every number is engine state.
 
-import { RINGS, AIRCRAFT, SHIFTS, countsLine, segmentAt, ROUTE_LENGTH } from './data.js';
+import { RINGS, AIRCRAFT, SHIFTS, COURIERS, LANDMARKS, PODS, countsLine, segmentAt, ROUTE_LENGTH } from './data.js';
 import { W, H, clamp, txt, txtShadow, fmtTime, panel, rr } from './palette.js';
 import { altitude, heading, windAt, rivalDelta } from './engine.js';
 import { RIVALS } from './data.js';
@@ -103,24 +103,29 @@ export function drawMinimap(ctx, st) {
 }
 
 export function drawTitleBlock(ctx, st, beat) {
-  // The SKYLINE EXPRESS lockup belongs to the dawn cover beat only; later
-  // beats keep just the counts pill so the ridge framing stays clean.
+  // The SKYLINE EXPRESS lockup belongs to the dawn cover beat only. The
+  // counts strip rides the cover (and the settle debrief) alone — the
+  // ridge and storm sub-shots keep mission banners + HUD only.
   // Rival deltas live on the in-world rival tags, never duplicated here.
+  if (beat !== 'dawn') return;
   const tx = 104;
-  const line = countsLine();
-  if (beat === 'dawn') {
-    txtShadow(ctx, 'SKYLINE EXPRESS', tx, 118, 52, '#ffffff', 'left', 900);
-    txtShadow(ctx, 'COURIER FLIGHT · 36 GATES TO THE SUMMIT', tx + 2, 170, 17, '#ffe9b0', 'left', 800);
-    ctx.font = '800 17px system-ui, Arial, sans-serif';
-    const tw = ctx.measureText(line).width + 28;
-    panel(ctx, tx, 188, tw, 34, 9, 'rgba(8,20,40,0.72)', 'rgba(255,211,77,0.7)');
-    txt(ctx, line, tx + 14, 205, 17, '#ffd34d', 'left', 800);
-  } else {
-    ctx.font = '800 15px system-ui, Arial, sans-serif';
-    const tw = ctx.measureText(line).width + 28;
-    panel(ctx, tx, 116, tw, 32, 9, 'rgba(8,20,40,0.72)', 'rgba(255,211,77,0.7)');
-    txt(ctx, line, tx + 14, 132, 15, '#ffd34d', 'left', 800);
-  }
+  txtShadow(ctx, 'SKYLINE EXPRESS', tx, 118, 52, '#ffffff', 'left', 900);
+  // subtitle on a dark navy pill directly under the title, white text;
+  // pill top y=148 clears the title glyphs (bottom ~133) by 15 px
+  const sub = 'COURIER FLIGHT · 36 GATES TO THE SUMMIT';
+  ctx.font = '800 19px system-ui, Arial, sans-serif';
+  const sw = ctx.measureText(sub).width + 32;
+  panel(ctx, tx, 148, sw, 36, 10, 'rgba(7,17,34,0.94)', 'rgba(255,211,77,0.75)');
+  txt(ctx, sub, tx + 16, 166, 19, '#ffffff', 'left', 800);
+  // facts pill: the five engine counts split over two 26 px lines;
+  // pill bottom y=264 stays clear of the hero ring's top (y~274)
+  const l1 = `${SHIFTS.length} SHIFTS · ${RINGS.length} RINGS · ${COURIERS.length + 1} COURIERS`;
+  const l2 = `${LANDMARKS.length} LANDMARKS · ${PODS.length} FUEL PODS`;
+  ctx.font = '800 26px system-ui, Arial, sans-serif';
+  const fw = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 36;
+  panel(ctx, tx, 192, fw, 72, 11, 'rgba(7,17,34,0.94)', 'rgba(255,211,77,0.75)');
+  txt(ctx, l1, tx + 18, 214, 26, '#ffd34d', 'left', 800);
+  txt(ctx, l2, tx + 18, 246, 26, '#ffd34d', 'left', 800);
   void st;
 }
 
