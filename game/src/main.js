@@ -1,6 +1,6 @@
 // SKYLINE EXPRESS — entry point: input, game loop, screens, sound, shot staging.
 
-import { SHIFTS, AIRCRAFT } from './data.js';
+import { SHIFTS, AIRCRAFT, RINGS } from './data.js';
 import { newFlight, step, autopilotInput, flyAutopilotTo, snapshot, DT } from './engine.js';
 import { render } from './render.js';
 
@@ -12,13 +12,13 @@ const shot = params.get('shot');
 
 const view = {
   screen: 'title',
-  shiftIdx: 2,          // SHIFT 03 · VALLEY BREEZE
-  aircraftIdx: 0,       // MULE-3 STOL
-  st: newFlight(2, 0),
+  shiftIdx: 6,          // SHIFT 07 · SQUALL POST
+  aircraftIdx: 2,       // PELICAN HAULER
+  st: newFlight(6, 2),
   animT: 0,
-  // Campaign state: the courier starts on Shift 03, so Shifts 01 and 02 are
-  // already flown and graded; later shifts earn their grades on delivery.
-  grades: SHIFTS.map((_, i) => (i === 0 ? 'A' : i === 1 ? 'S' : '')),
+  // Campaign state: the courier starts on Shift 07 (Squall Post), so Shifts
+  // 01-06 are already flown and graded; later shifts earn grades on delivery.
+  grades: SHIFTS.map((_, i) => (['A', 'S', 'B', 'A', 'S', 'A'][i] || '')),
   autopilot: false,
   cockpit: false,
   sound: true,
@@ -67,7 +67,7 @@ function audioEvents() {
 
 // ---------- input ----------
 const keys = new Set();
-let mouse = { x: 640, y: 240, active: false };
+let mouse = { x: 640, y: 400, active: false };
 addEventListener('keydown', (e) => {
   ensureAudio();
   const k = e.key.toLowerCase();
@@ -79,7 +79,7 @@ addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
 canvas.addEventListener('pointermove', (e) => {
   const r = canvas.getBoundingClientRect();
   mouse.x = (e.clientX - r.left) / r.width * 1280;
-  mouse.y = (e.clientY - r.top) / r.height * 480;
+  mouse.y = (e.clientY - r.top) / r.height * 800;
   mouse.active = true;
 });
 canvas.addEventListener('pointerdown', () => {
@@ -137,7 +137,7 @@ function currentInput() {
   if (keys.has('s')) throttle -= 1;
   if (mouse.active && roll === 0 && pitch === 0) {
     roll = Math.max(-1, Math.min(1, (mouse.x - 640) / 260));
-    pitch = Math.max(-1, Math.min(1, (240 - mouse.y) / 180));
+    pitch = Math.max(-1, Math.min(1, (400 - mouse.y) / 220));
   }
   return {
     throttle, roll, pitch,
@@ -147,18 +147,27 @@ function currentInput() {
 }
 
 // ---------- shot staging ----------
-// ?shot=cover|ridge|canyon|settle&seed=N : one autopilot flight (Shift 3,
-// MULE-3) frozen at four consecutive moments of the real simulation.
-const SHOT_TARGETS = { cover: 1420, ridge: 3320, ridgepit: 3320, canyon: 5260, settle: Infinity };
+// ?shot=cover|ridge|storm|settle&seed=N : one autopilot flight (Shift 07
+// Squall Post, PELICAN HAULER) frozen at four consecutive moments of the
+// real simulation — dawn coast, snow ridge, storm cockpit, night debrief.
+// Each flight shot stops just short of its next gate so the hero ring sits
+// on the nose line at screenshot distance.
+const SHOT_SHIFT = 6, SHOT_PLANE = 2;
+const SHOT_TARGETS = {
+  cover: RINGS[5].s - 95,
+  ridge: RINGS[15].s - 130,
+  storm: RINGS[25].s - 115,
+  settle: Infinity,
+};
 function stageShot(name) {
-  const st = newFlight(2, 0);
+  const st = newFlight(SHOT_SHIFT, SHOT_PLANE);
   flyAutopilotTo(st, SHOT_TARGETS[name]);
   view.st = st;
-  view.shiftIdx = 2; view.aircraftIdx = 0;
-  view.cockpit = name === 'ridgepit';
+  view.shiftIdx = SHOT_SHIFT; view.aircraftIdx = SHOT_PLANE;
+  view.cockpit = name === 'storm';
   view.animT = st.t;
   if (name === 'settle') {
-    view.grades[0] = 'A'; view.grades[1] = 'S'; view.grades[2] = st.grade;
+    view.grades[SHOT_SHIFT] = st.grade;
     view.screen = 'settle';
   } else {
     view.screen = 'flight';

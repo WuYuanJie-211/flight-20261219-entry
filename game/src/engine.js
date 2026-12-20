@@ -25,6 +25,10 @@ export function newFlight(shiftIdx = 2, aircraftIdx = 0) {
 }
 
 export function altitude(st) { return terrainH(st.s) + st.v; }
+export function windAt(st) {
+  // The exact wind the physics step applies: base flow plus a gust wave.
+  return st.weather.wind + st.weather.gust * Math.sin(st.t * 0.7 + st.s * 0.001);
+}
 export function heading(st) {
   // Route bends east; heading swings with the centreline slope.
   const slope = (Math.atan2(120 * 0.00055 * Math.cos(st.s * 0.00055), 1)) * 180 / Math.PI;
@@ -37,7 +41,7 @@ function rivalSpeed(rival, rs, t) {
   const seg = rs < 2000 ? 0 : rs < 4500 ? 1 : rs < 6500 ? 2 : 3;
   let v = rival.seg[seg];
   v *= 0.45 + 0.55 * Math.min(1, t / 6);
-  if (rs > ROUTE_LENGTH - 900) v *= 0.45;
+  if (rs > ROUTE_LENGTH - 900) v *= 0.32; // heavy summit stop: fast planes land badly
   v *= 1 + rival.wobble * Math.sin(t * 0.35 + rival.seg[0]);
   return v;
 }
@@ -57,6 +61,14 @@ export function rivalLanePos(rival, i, rs) {
     du: rival.lane + Math.sin(rs * 0.004 + i * 2.1) * 9,
     v: rival.cruise + Math.cos(rs * 0.003 + i * 1.7) * 4,
   };
+}
+export function rivalFinishTime(rival) {
+  // Integrate the pace curve to the platform: the ghost's true finish time,
+  // used for the final rank so a capped position never fakes a win.
+  let rs = 0, t = 0;
+  const dt = 0.25;
+  while (rs < ROUTE_LENGTH && t < 400) { rs += rivalSpeed(rival, rs, t) * dt; t += dt; }
+  return t;
 }
 export function rivalDelta(st, i) {
   // Seconds ahead (+) / behind (-) the player, converted at cruise pace so
@@ -148,9 +160,9 @@ function finish(st) {
   const cargoBonus = st.cargo * 150;
   st.breakdown = { landing: st.landing, timeBonus, fuelBonus, cargoBonus, ringScore: st.score };
   st.score += st.landing + timeBonus + fuelBonus + cargoBonus;
-  st.rank = 1 + RIVALS.filter((r, i) => rivalDelta(st, i) > 0).length;
+  st.rank = 1 + RIVALS.filter(r => rivalFinishTime(r) < st.t).length;
   const ratio = st.ringsHit / RINGS.length;
-  st.grade = st.score >= 5200 && ratio >= 0.9 ? 'S' : st.score >= 4200 ? 'A' : st.score >= 3200 ? 'B' : st.score >= 2200 ? 'C' : 'D';
+  st.grade = st.score >= 11500 && ratio >= 0.9 ? 'S' : st.score >= 9800 ? 'A' : st.score >= 7800 ? 'B' : st.score >= 5600 ? 'C' : 'D';
   pushEvent(st, 'DONE', 'DELIVERY COMPLETE');
 }
 
@@ -203,6 +215,7 @@ export function snapshot(st) {
     t: +st.t.toFixed(2), s: Math.round(st.s), u: +st.u.toFixed(1), v: +st.v.toFixed(1),
     alt: Math.round(altitude(st)), speedKmh: Math.round(st.speed * 3.6), heading: heading(st),
     fuel: +st.fuel.toFixed(1), score: st.score, ringsHit: st.ringsHit, perfect: st.perfect,
+    wind: +windAt(st).toFixed(2), nextRing: st.nextRing, nextRingDist: st.nextRing < RINGS.length ? Math.round(RINGS[st.nextRing].s - st.s) : null,
     mult: st.mult, pods: st.podsTaken, finished: st.finished, grade: st.grade, rank: st.rank || null,
     breakdown: st.breakdown || null,
     rivals: RIVALS.map((r, i) => ({ name: r.name, delta: +rivalDelta(st, i).toFixed(2) })),

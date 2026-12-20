@@ -5,7 +5,7 @@
 //
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
@@ -31,6 +31,7 @@ const caps: DossierCaps = {
 try {
   const dossier = buildDossier(out, caps);
   writeFileSync(join(out, 'dossier.json'), dossier);
+  chmodSync(join(out, 'dossier.json'), 0o644); // readable dossier regardless of runner umask
   const bytes = Buffer.byteLength(dossier);
   console.log(`dossier.json written (${bytes} bytes, ${1572864 - bytes} under the 1.5 MiB cap)`);
 } catch (err) {
